@@ -14,6 +14,8 @@ const popularDrinks = document.getElementById("popularDrinks");
 let currentCategory = "";
 let selectedDrink = null;
 let currentOrder = [];
+let editingItem = null;
+let checkoutInProgress = false;
 
 // Get the menu and add-ons from PostgreSQL when the page loads
 async function loadCashierMenu() {
@@ -121,6 +123,7 @@ async function loadPopularDrinks() {
 
 // Show drinks from the selected category
 function showCategory(category) {
+    resetCustomization();
     currentCategory = category;
     menuTitle.textContent = category;
     menuGrid.style.display = "none";
@@ -147,6 +150,7 @@ function showCategory(category) {
 
 // Return to the category buttons
 function showCategories() {
+    resetCustomization();
     menuTitle.textContent = "Select a Category";
     menuGrid.style.display = "grid";
     drinkGrid.style.display = "none";
@@ -154,10 +158,25 @@ function showCategories() {
     backButton.style.display = "none";
 }
 
-// Open drink customization
-function showDrinkCustomization(item) {
+// Reset editing when leaving the customization screen
+function resetCustomization() {
+    editingItem = null;
+    selectedDrink = null;
+    addToOrderButton.textContent = "Add to Order";
+    backButton.textContent = "Back";
+    updateCheckoutButton();
+}
+
+// Open drink customization, with existing add-ons selected when editing
+function showDrinkCustomization(item, orderItem = null) {
+    if (checkoutInProgress) return;
+
     selectedDrink = item;
-    menuTitle.textContent = "Customize Drink";
+    editingItem = orderItem;
+    menuTitle.textContent = editingItem ? "Edit Drink" : "Customize Drink";
+    addToOrderButton.textContent = editingItem ? "Save Changes" : "Add to Order";
+    backButton.textContent = editingItem ? "Cancel" : "Back";
+    updateCheckoutButton();
     document.getElementById("drinkName").textContent = item.name;
     document.getElementById("basePrice").textContent = "Base Price: $" + item.price.toFixed(2);
 
@@ -189,6 +208,7 @@ function showDrinkCustomization(item) {
         const input = document.createElement("input");
         input.type = "checkbox";
         input.value = addOn.id;
+        input.checked = editingItem !== null && editingItem.addOnIds.includes(addOn.id);
         input.addEventListener("change", updateCustomTotal);
 
         const name = document.createElement("span");
@@ -227,25 +247,66 @@ function updateCustomTotal() {
     document.getElementById("customTotal").textContent = "Total: $" + total.toFixed(2);
 }
 
-// Add the customized drink to the order
+// Add a new drink or save changes to an existing drink
 const addToOrderButton = document.getElementById("addToOrderButton");
 addToOrderButton.addEventListener("click", () => {
-    if (!selectedDrink || addToOrderButton.disabled) return;
+    if (!selectedDrink || checkoutInProgress || addToOrderButton.disabled) return;
 
     const selectedAddOns = getSelectedAddOns();
     const total = getDrinkTotal(selectedDrink, selectedAddOns);
 
-    currentOrder.push({
+    const updatedItem = {
         id: selectedDrink.id,
         name: selectedDrink.name,
         addOns: selectedAddOns.map(addOn => addOn.name),
         addOnIds: selectedAddOns.map(addOn => addOn.id),
         total: total
-    });
+    };
+
+    if (editingItem !== null) {
+        const index = currentOrder.indexOf(editingItem);
+        if (index === -1) return;
+        currentOrder[index] = updatedItem;
+    } else {
+        currentOrder.push(updatedItem);
+    }
+
+    showCategory(currentCategory);
+    updateOrder();
+});
+
+// Edit the selected drink without adding another item
+function editDrink(orderItem) {
+    if (checkoutInProgress || !currentOrder.includes(orderItem)) return;
+
+    const drink = menuItems.find(item => item.id === orderItem.id);
+    if (!drink) return;
+
+    currentCategory = drink.category;
+    showDrinkCustomization(drink, orderItem);
+}
+
+// Remove only the selected drink from the current order
+function removeDrink(orderItem) {
+    if (checkoutInProgress) return;
+
+    const index = currentOrder.indexOf(orderItem);
+    if (index === -1) return;
+
+    currentOrder.splice(index, 1);
+
+    if (editingItem === orderItem) {
+        showCategory(currentCategory);
+    }
 
     updateOrder();
-    showCategory(currentCategory);
-});
+}
+
+// Prevent checkout while saving an order or editing a drink
+function updateCheckoutButton() {
+    document.getElementById("checkoutButton").disabled =
+        currentOrder.length === 0 || editingItem !== null || checkoutInProgress;
+}
 
 // Update the order display
 function updateOrder() {
@@ -274,12 +335,36 @@ function updateOrder() {
 
         const price = document.createElement("span");
         price.textContent = "$" + item.total.toFixed(2);
-        row.append(details, price);
+        const editButton = document.createElement("button");
+        editButton.type = "button";
+        editButton.className = "edit-drink-button";
+        editButton.textContent = "Edit Drink";
+        editButton.disabled = checkoutInProgress;
+        editButton.addEventListener("click", () => editDrink(item));
+
+        const removeButton = document.createElement("button");
+        removeButton.type = "button";
+        removeButton.className = "remove-drink-button";
+        removeButton.textContent = "\u00d7";
+        removeButton.title = "Remove " + item.name;
+        removeButton.setAttribute("aria-label", "Remove " + item.name);
+        removeButton.disabled = checkoutInProgress;
+        removeButton.addEventListener("click", () => removeDrink(item));
+
+        const actions = document.createElement("div");
+        actions.className = "order-item-actions";
+        actions.append(editButton, removeButton);
+
+        const itemRight = document.createElement("div");
+        itemRight.className = "order-item-right";
+        itemRight.append(price, actions);
+
+        row.append(details, itemRight);
         orderList.appendChild(row);
     });
 
     document.getElementById("orderTotal").textContent = "$" + (totalCents / 100).toFixed(2);
-    document.getElementById("checkoutButton").disabled = currentOrder.length === 0;
+    updateCheckoutButton();
 }
 
 // Back button
@@ -294,12 +379,13 @@ backButton.addEventListener("click", () => {
 // Submit cashier orders to the backend
 // This is the same checkout behavior that was working in Step 2.
 document.getElementById("checkoutButton").addEventListener("click", async () => {
-    if (currentOrder.length === 0) return;
+    if (currentOrder.length === 0 || editingItem !== null || checkoutInProgress) return;
 
     const button = document.getElementById("checkoutButton");
     const addButton = document.getElementById("addToOrderButton");
 
-    button.disabled = true;
+    checkoutInProgress = true;
+    updateOrder();
     addButton.disabled = true;
     button.textContent = "Saving...";
 
@@ -334,8 +420,9 @@ document.getElementById("checkoutButton").addEventListener("click", async () => 
 
     } finally {
         button.textContent = "Checkout";
-        button.disabled = currentOrder.length === 0;
+        checkoutInProgress = false;
         addButton.disabled = false;
+        updateOrder();
     }
 });
 
