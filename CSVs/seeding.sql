@@ -23,7 +23,7 @@ CREATE TABLE SweetnessLevel ( SweetnessLevel INT PRIMARY KEY, Multiplier NUMERIC
 \copy OrderHistory (OrderID, EmployeeID, CustomerName, Total, Date, Time) FROM 'Inventory - OrderHistory.csv' WITH (FORMAT csv, HEADER true);
 \copy OrderItems (ItemID, OrderID, MenuID, SweetnessLevel, IceLevel, Temperature) FROM 'Inventory - OrderItems.csv' WITH (FORMAT csv, HEADER true);
 \copy OrderItemAddOns (OrderItemID, AddOnID) FROM 'Inventory - OrderItemAddOns.csv' WITH (FORMAT csv, HEADER true);
-INSERT INTO SweetnessLevel (SweetnessLevel, Multiplier) VALUES (0, 0.00), (25, 0.25), (50, 0.50), (75, 0.75),(100, 1.00);
+INSERT INTO SweetnessLevel (SweetnessLevel, Multiplier) VALUES (0, 0.00), (25, 0.25), (50, 0.50), (75, 0.75),(100, 1.00),(125, 1.25),(150, 1.50);
 
 SELECT 'Employee' AS table_name, COUNT(*) AS row_count FROM Employee
 UNION ALL SELECT 'Inventory', COUNT(*) FROM Inventory
