@@ -2,7 +2,7 @@ MenuItemID,InventoryID,InventoryItem,AmountUsed,Unit,UsageType
 1,1,Black Tea Leaves,6,g,Base
 1,5,Non-Dairy Creamer,18,g,Base
 1,6,Whole Milk,0.1,L,Base
-1,7,Cane Sugar Syrup,0.02,L,Base
+1,7,Cane Sugar Syrup,0.02,L,Sweetness
 1,19,Tapioca Pearls,60,g,Optional
 1,20,Mango Popping Boba,45,g,Optional
 1,21,Strawberry Popping Boba,45,g,Optional
@@ -14,7 +14,7 @@ MenuItemID,InventoryID,InventoryItem,AmountUsed,Unit,UsageType
 2,1,Black Tea Leaves,5,g,Base
 2,5,Non-Dairy Creamer,12,g,Base
 2,6,Whole Milk,0.08,L,Base
-2,7,Cane Sugar Syrup,0.012,L,Base
+2,7,Cane Sugar Syrup,0.012,L,Sweetness
 2,9,Taro Powder,35,g,Base
 2,19,Tapioca Pearls,60,g,Optional
 2,20,Mango Popping Boba,45,g,Optional
@@ -27,7 +27,7 @@ MenuItemID,InventoryID,InventoryItem,AmountUsed,Unit,UsageType
 3,2,Green Tea Leaves,3,g,Base
 3,5,Non-Dairy Creamer,10,g,Base
 3,6,Whole Milk,0.12,L,Base
-3,7,Cane Sugar Syrup,0.015,L,Base
+3,7,Cane Sugar Syrup,0.015,L,Sweetness
 3,10,Matcha Powder,4,g,Base
 3,19,Tapioca Pearls,60,g,Optional
 3,20,Mango Popping Boba,45,g,Optional
@@ -40,7 +40,7 @@ MenuItemID,InventoryID,InventoryItem,AmountUsed,Unit,UsageType
 4,1,Black Tea Leaves,6,g,Base
 4,5,Non-Dairy Creamer,15,g,Base
 4,6,Whole Milk,0.09,L,Base
-4,8,Brown Sugar Syrup,0.035,L,Base
+4,8,Brown Sugar Syrup,0.035,L,Sweetness
 4,19,Tapioca Pearls,60,g,Optional
 4,20,Mango Popping Boba,45,g,Optional
 4,21,Strawberry Popping Boba,45,g,Optional
@@ -51,7 +51,7 @@ MenuItemID,InventoryID,InventoryItem,AmountUsed,Unit,UsageType
 4,26,Red Bean,55,g,Optional
 5,5,Non-Dairy Creamer,15,g,Base
 5,6,Whole Milk,0.1,L,Base
-5,7,Cane Sugar Syrup,0.015,L,Base
+5,7,Cane Sugar Syrup,0.015,L,Sweetness
 5,11,Thai Tea Mix,10,g,Base
 5,19,Tapioca Pearls,60,g,Optional
 5,20,Mango Popping Boba,45,g,Optional
@@ -64,7 +64,7 @@ MenuItemID,InventoryID,InventoryItem,AmountUsed,Unit,UsageType
 6,3,Oolong Tea Leaves,6,g,Base
 6,5,Non-Dairy Creamer,17,g,Base
 6,6,Whole Milk,0.1,L,Base
-6,7,Cane Sugar Syrup,0.02,L,Base
+6,7,Cane Sugar Syrup,0.02,L,Sweetness
 6,19,Tapioca Pearls,60,g,Optional
 6,20,Mango Popping Boba,45,g,Optional
 6,21,Strawberry Popping Boba,45,g,Optional
@@ -76,7 +76,7 @@ MenuItemID,InventoryID,InventoryItem,AmountUsed,Unit,UsageType
 7,4,Jasmine Tea Leaves,6,g,Base
 7,5,Non-Dairy Creamer,16,g,Base
 7,6,Whole Milk,0.1,L,Base
-7,7,Cane Sugar Syrup,0.018,L,Base
+7,7,Cane Sugar Syrup,0.018,L,Sweetness
 7,19,Tapioca Pearls,60,g,Optional
 7,20,Mango Popping Boba,45,g,Optional
 7,21,Strawberry Popping Boba,45,g,Optional
@@ -88,7 +88,7 @@ MenuItemID,InventoryID,InventoryItem,AmountUsed,Unit,UsageType
 8,1,Black Tea Leaves,5,g,Base
 8,5,Non-Dairy Creamer,16,g,Base
 8,6,Whole Milk,0.09,L,Base
-8,7,Cane Sugar Syrup,0.015,L,Base
+8,7,Cane Sugar Syrup,0.015,L,Sweetness
 8,12,Chocolate Powder,20,g,Base
 8,19,Tapioca Pearls,60,g,Optional
 8,20,Mango Popping Boba,45,g,Optional
@@ -99,7 +99,7 @@ MenuItemID,InventoryID,InventoryItem,AmountUsed,Unit,UsageType
 8,25,Pudding,65,g,Optional
 8,26,Red Bean,55,g,Optional
 9,2,Green Tea Leaves,7,g,Base
-9,7,Cane Sugar Syrup,0.008,L,Base
+9,7,Cane Sugar Syrup,0.008,L,Sweetness
 9,13,Mango Syrup,0.055,L,Base
 9,19,Tapioca Pearls,60,g,Optional
 9,20,Mango Popping Boba,45,g,Optional
@@ -110,7 +110,7 @@ MenuItemID,InventoryID,InventoryItem,AmountUsed,Unit,UsageType
 9,25,Pudding,65,g,Optional
 9,26,Red Bean,55,g,Optional
 10,2,Green Tea Leaves,7,g,Base
-10,7,Cane Sugar Syrup,0.008,L,Base
+10,7,Cane Sugar Syrup,0.008,L,Sweetness
 10,14,Strawberry Syrup,0.055,L,Base
 10,19,Tapioca Pearls,60,g,Optional
 10,20,Mango Popping Boba,45,g,Optional
@@ -121,7 +121,7 @@ MenuItemID,InventoryID,InventoryItem,AmountUsed,Unit,UsageType
 10,25,Pudding,65,g,Optional
 10,26,Red Bean,55,g,Optional
 11,2,Green Tea Leaves,7,g,Base
-11,7,Cane Sugar Syrup,0.01,L,Base
+11,7,Cane Sugar Syrup,0.01,L,Sweetness
 11,15,Passion Fruit Syrup,0.05,L,Base
 11,19,Tapioca Pearls,60,g,Optional
 11,20,Mango Popping Boba,45,g,Optional
@@ -132,7 +132,7 @@ MenuItemID,InventoryID,InventoryItem,AmountUsed,Unit,UsageType
 11,25,Pudding,65,g,Optional
 11,26,Red Bean,55,g,Optional
 12,2,Green Tea Leaves,7,g,Base
-12,7,Cane Sugar Syrup,0.008,L,Base
+12,7,Cane Sugar Syrup,0.008,L,Sweetness
 12,16,Peach Syrup,0.055,L,Base
 12,19,Tapioca Pearls,60,g,Optional
 12,20,Mango Popping Boba,45,g,Optional
@@ -143,7 +143,7 @@ MenuItemID,InventoryID,InventoryItem,AmountUsed,Unit,UsageType
 12,25,Pudding,65,g,Optional
 12,26,Red Bean,55,g,Optional
 13,2,Green Tea Leaves,7,g,Base
-13,7,Cane Sugar Syrup,0.008,L,Base
+13,7,Cane Sugar Syrup,0.008,L,Sweetness
 13,17,Lychee Syrup,0.05,L,Base
 13,19,Tapioca Pearls,60,g,Optional
 13,20,Mango Popping Boba,45,g,Optional
@@ -156,7 +156,7 @@ MenuItemID,InventoryID,InventoryItem,AmountUsed,Unit,UsageType
 14,1,Black Tea Leaves,5,g,Base
 14,5,Non-Dairy Creamer,15,g,Base
 14,6,Whole Milk,0.085,L,Base
-14,7,Cane Sugar Syrup,0.008,L,Base
+14,7,Cane Sugar Syrup,0.008,L,Sweetness
 14,13,Mango Syrup,0.04,L,Base
 14,19,Tapioca Pearls,60,g,Optional
 14,20,Mango Popping Boba,45,g,Optional
@@ -169,7 +169,7 @@ MenuItemID,InventoryID,InventoryItem,AmountUsed,Unit,UsageType
 15,1,Black Tea Leaves,5,g,Base
 15,5,Non-Dairy Creamer,15,g,Base
 15,6,Whole Milk,0.085,L,Base
-15,7,Cane Sugar Syrup,0.008,L,Base
+15,7,Cane Sugar Syrup,0.008,L,Sweetness
 15,14,Strawberry Syrup,0.04,L,Base
 15,19,Tapioca Pearls,60,g,Optional
 15,20,Mango Popping Boba,45,g,Optional
@@ -182,7 +182,7 @@ MenuItemID,InventoryID,InventoryItem,AmountUsed,Unit,UsageType
 16,1,Black Tea Leaves,5,g,Base
 16,5,Non-Dairy Creamer,16,g,Base
 16,6,Whole Milk,0.09,L,Base
-16,7,Cane Sugar Syrup,0.01,L,Base
+16,7,Cane Sugar Syrup,0.01,L,Sweetness
 16,18,Coconut Syrup,0.035,L,Base
 16,19,Tapioca Pearls,60,g,Optional
 16,20,Mango Popping Boba,45,g,Optional
@@ -193,7 +193,7 @@ MenuItemID,InventoryID,InventoryItem,AmountUsed,Unit,UsageType
 16,25,Pudding,65,g,Optional
 16,26,Red Bean,55,g,Optional
 17,6,Whole Milk,0.2,L,Base
-17,8,Brown Sugar Syrup,0.03,L,Base
+17,8,Brown Sugar Syrup,0.03,L,Sweetness
 17,34,Espresso,36,g,Base
 17,19,Tapioca Pearls,60,g,Optional
 17,20,Mango Popping Boba,45,g,Optional
@@ -205,7 +205,7 @@ MenuItemID,InventoryID,InventoryItem,AmountUsed,Unit,UsageType
 17,26,Red Bean,55,g,Optional
 18,1,Black Tea Leaves,5,g,Base
 18,5,Non-Dairy Creamer,18,g,Base
-18,7,Cane Sugar Syrup,0.018,L,Base
+18,7,Cane Sugar Syrup,0.018,L,Sweetness
 18,34,Espresso,36,g,Base
 18,19,Tapioca Pearls,60,g,Optional
 18,20,Mango Popping Boba,45,g,Optional
@@ -216,7 +216,7 @@ MenuItemID,InventoryID,InventoryItem,AmountUsed,Unit,UsageType
 18,25,Pudding,65,g,Optional
 18,26,Red Bean,55,g,Optional
 19,6,Whole Milk,0.16,L,Base
-19,7,Cane Sugar Syrup,0.016,L,Base
+19,7,Cane Sugar Syrup,0.016,L,Sweetness
 19,11,Thai Tea Mix,9,g,Base
 19,34,Espresso,36,g,Base
 19,19,Tapioca Pearls,60,g,Optional
@@ -244,6 +244,7 @@ MenuItemID,InventoryID,InventoryItem,AmountUsed,Unit,UsageType
 21,15,Passion Fruit Syrup,0.015,L,Base
 21,35,Frozen Mango,140,g,Base
 21,38,Plain Yogurt,120,g,Base
+21,7,Cane Sugar Syrup,0.01,L,Sweetness
 21,19,Tapioca Pearls,60,g,Optional
 21,20,Mango Popping Boba,45,g,Optional
 21,21,Strawberry Popping Boba,45,g,Optional
@@ -257,6 +258,7 @@ MenuItemID,InventoryID,InventoryItem,AmountUsed,Unit,UsageType
 22,36,Frozen Strawberries,120,g,Base
 22,37,Banana,90,g,Base
 22,38,Plain Yogurt,110,g,Base
+22,7,Cane Sugar Syrup,0.01,L,Sweetness
 22,19,Tapioca Pearls,60,g,Optional
 22,20,Mango Popping Boba,45,g,Optional
 22,21,Strawberry Popping Boba,45,g,Optional
@@ -269,6 +271,7 @@ MenuItemID,InventoryID,InventoryItem,AmountUsed,Unit,UsageType
 23,17,Lychee Syrup,0.025,L,Base
 23,37,Banana,115,g,Base
 23,38,Plain Yogurt,140,g,Base
+23,7,Cane Sugar Syrup,0.01,L,Sweetness
 23,19,Tapioca Pearls,60,g,Optional
 23,20,Mango Popping Boba,45,g,Optional
 23,21,Strawberry Popping Boba,45,g,Optional
@@ -281,6 +284,7 @@ MenuItemID,InventoryID,InventoryItem,AmountUsed,Unit,UsageType
 24,9,Taro Powder,35,g,Base
 24,18,Coconut Syrup,0.025,L,Base
 24,37,Banana,100,g,Base
+24,7,Cane Sugar Syrup,0.01,L,Sweetness
 24,19,Tapioca Pearls,60,g,Optional
 24,20,Mango Popping Boba,45,g,Optional
 24,21,Strawberry Popping Boba,45,g,Optional
