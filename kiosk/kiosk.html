@@ -6,6 +6,18 @@
   <meta name="theme-color" content="#07523f">
   <title>The Jade Turtle | Customer Kiosk</title>
   <link rel="stylesheet" href="kiosk.css">
+  <style>
+    .cart-bar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 0.5rem;
+    }
+
+    .cart-bar-actions #openKioskChat {
+      position: static;
+    }
+  </style>
 </head>
 <body>
   <div class="kiosk">
@@ -58,7 +70,10 @@
           <strong id="cartCount">Cart (0)</strong>
           <span id="cartBarTotal">$0.00</span>
         </div>
-        <button class="primary" id="cartLink" data-i18n="View Cart">View Cart</button>
+        <div class="cart-bar-actions">
+          <button type="button" class="primary" id="openKioskChat">Ask the Jade Turtle</button>
+          <button class="primary" id="cartLink" data-i18n="View Cart">View Cart</button>
+        </div>
       </div>
     </section>
 
@@ -96,6 +111,24 @@
       </div>
     </section>
   </div>
+  <dialog id="kioskChat" aria-labelledby="kioskChatTitle">
+    <form method="dialog">
+      <button class="secondary">Close chat</button>
+    </form>
+
+    <h2 id="kioskChatTitle">Ask the Jade Turtle</h2>
+    <div id="kioskChatMessages" role="log" aria-label="Chat messages"></div>
+
+    <form id="kioskChatForm">
+      <label for="kioskChatInput">Your question</label>
+      <input id="kioskChatInput" maxlength="500" required
+             placeholder="What drinks do you recommend?">
+      <button class="primary" id="sendKioskChat">Send</button>
+    </form>
+
+    <p id="kioskChatStatus" role="status"></p>
+  </dialog>
+
   <script src="kiosk.js"></script>
 </body>
 </html>

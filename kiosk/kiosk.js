@@ -217,6 +217,77 @@ async function loadMenu() {
   }
 }
 
+const kioskChat = document.getElementById("kioskChat");
+const kioskChatForm = document.getElementById("kioskChatForm");
+const kioskChatInput = document.getElementById("kioskChatInput");
+const kioskChatMessages = document.getElementById("kioskChatMessages");
+const kioskChatStatus = document.getElementById("kioskChatStatus");
+const sendKioskChat = document.getElementById("sendKioskChat");
+
+document.getElementById("openKioskChat").addEventListener("click", () => {
+  kioskChat.showModal();
+  kioskChatInput.focus();
+});
+
+let kioskChatRequest;
+
+kioskChat.addEventListener("close", () => {
+  kioskChatRequest?.abort();
+  kioskChatMessages.replaceChildren();
+  kioskChatForm.reset();
+  kioskChatStatus.textContent = "";
+});
+
+function addKioskChatMessage(speaker, message) {
+  const paragraph = document.createElement("p");
+  paragraph.textContent = `${speaker}: ${message}`;
+  kioskChatMessages.appendChild(paragraph);
+  kioskChatMessages.scrollTop = kioskChatMessages.scrollHeight;
+}
+
+kioskChatForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+
+  const message = kioskChatInput.value.trim();
+  if (!message || kioskChatRequest) return;
+
+  const request = new AbortController();
+  kioskChatRequest = request;
+  sendKioskChat.disabled = true;
+  kioskChatStatus.textContent = "Getting an answer…";
+  addKioskChatMessage("You", message);
+  kioskChatInput.value = "";
+
+  try {
+    const menu = menuItems
+      .map(item => `${item.name} (${item.category}) — $${item.price.toFixed(2)}`)
+      .join("\n")
+      .slice(0, 6000);
+
+    const response = await fetch("/api/kiosk/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message, menu }),
+      signal: request.signal
+    });
+
+    const data = await response.json();
+    if (request.signal.aborted) return;
+    if (!response.ok) throw new Error(data.error || "Chat is unavailable.");
+
+    addKioskChatMessage("Jade Turtle", data.reply);
+    kioskChatStatus.textContent = "";
+  } catch (error) {
+    if (!request.signal.aborted) {
+      kioskChatStatus.textContent = "Couldn't get an answer. Please try again.";
+      kioskChatInput.value = message;
+    }
+  } finally {
+    kioskChatRequest = undefined;
+    sendKioskChat.disabled = false;
+    if (kioskChat.open && !request.signal.aborted) kioskChatInput.focus();
+  }
+});
 async function startKiosk() {
   await loadMenu();
   showCategory(currentCategory);

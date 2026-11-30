@@ -725,3 +725,37 @@ body.high-contrast {
         transition: none;
     }
 }
+
+#openKioskChat {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 20;
+}
+
+#kioskChat {
+  box-sizing: border-box;
+  width: min(30rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  padding: 1rem;
+  border: 2px solid currentColor;
+  border-radius: 1rem;
+}
+
+#kioskChat::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+#kioskChatMessages {
+  max-height: 35vh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+#kioskChatInput {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0.375rem 0 0.75rem;
+  padding: 0.625rem;
+  font: inherit;
+}
