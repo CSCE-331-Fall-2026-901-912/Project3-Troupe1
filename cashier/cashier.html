@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Jade Turtle Cashier</title>
-    <link rel="stylesheet" href="cashier.css">
+    <link rel="stylesheet" href="cashier.css?v=regular-fix">
 </head>
 <body>
 
@@ -60,6 +60,14 @@
                     <h3 id="sweetnessHeading">Sweetness</h3>
                     <div class="sweetness-options" id="sweetnessOptions" role="group" aria-labelledby="sweetnessHeading"></div>
 
+                    <h3 id="temperatureHeading">Temperature</h3>
+                    <div class="temperature-options" id="temperatureOptions" role="group" aria-labelledby="temperatureHeading"></div>
+
+                    <div id="iceSection" hidden>
+                        <h3 id="iceHeading">Ice</h3>
+                        <div class="ice-options" id="iceOptions" role="group" aria-labelledby="iceHeading"></div>
+                    </div>
+
                     <div class="customization-bottom">
                         <strong id="customTotal">Total: $0.00</strong>
                         <button class="add-order-button" id="addToOrderButton">Add to Order</button>
@@ -88,6 +96,6 @@
         </div>
     </main>
 
-    <script src="cashier.js"></script>
+    <script src="cashier.js?v=regular-fix"></script>
 </body>
 </html>

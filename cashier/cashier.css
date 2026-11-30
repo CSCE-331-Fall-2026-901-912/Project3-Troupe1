@@ -320,7 +320,7 @@ h2 {
 }
 
 .portion-name {
-    width: 39px;
+    width: 52px;
     text-align: center;
     font-size: 13px;
 }
@@ -383,6 +383,45 @@ h2 {
 }
 
 .sweetness-button[aria-pressed="true"] {
+    background: var(--green);
+    border-color: var(--green);
+    color: white;
+    font-weight: bold;
+}
+
+.temperature-options,
+.ice-options {
+    display: grid;
+    gap: 10px;
+}
+
+.temperature-options {
+    grid-template-columns: repeat(2, minmax(0, 180px));
+}
+
+.ice-options {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.temperature-button,
+.ice-button {
+    background: var(--light);
+    color: var(--green);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px 8px;
+    min-height: 44px;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.temperature-button:hover,
+.ice-button:hover {
+    background: var(--mint);
+}
+
+.temperature-button[aria-pressed="true"],
+.ice-button[aria-pressed="true"] {
     background: var(--green);
     border-color: var(--green);
     color: white;

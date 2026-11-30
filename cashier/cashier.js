@@ -4,6 +4,8 @@ let addOns = [];
 
 const maxOrderQuantity = 100;
 const sweetnessLevels = [0, 25, 50, 75, 100, 125, 150];
+const temperatures = ["Cold", "Hot"];
+const iceLevels = ["No Ice", "Light Ice", "Regular Ice", "Extra Ice"];
 
 const drinkSizes = [
     { name: "Medium", label: "Medium", multiplier: 1, upchargeCents: 0 },
@@ -12,7 +14,7 @@ const drinkSizes = [
 
 const portions = [
     { name: "Light", multiplier: 0.75 },
-    { name: "Reg", multiplier: 1 },
+    { name: "Regular", multiplier: 1 },
     { name: "Extra", multiplier: 1.25 }
 ];
 
@@ -28,6 +30,9 @@ const customization = document.getElementById("customization");
 const addonList = document.getElementById("addonList");
 const sizeOptions = document.getElementById("sizeOptions");
 const sweetnessOptions = document.getElementById("sweetnessOptions");
+const temperatureOptions = document.getElementById("temperatureOptions");
+const iceSection = document.getElementById("iceSection");
+const iceOptions = document.getElementById("iceOptions");
 const orderList = document.getElementById("orderList");
 const popularDrinks = document.getElementById("popularDrinks");
 
@@ -35,6 +40,8 @@ let currentCategory = "";
 let selectedDrink = null;
 let selectedSize = drinkSizes[0];
 let selectedSweetness = 100;
+let selectedTemperature = "Cold";
+let selectedIce = "Regular Ice";
 let currentOrder = [];
 let editingItem = null;
 let checkoutInProgress = false;
@@ -186,6 +193,8 @@ function resetCustomization() {
     selectedDrink = null;
     selectedSize = drinkSizes[0];
     selectedSweetness = 100;
+    selectedTemperature = "Cold";
+    selectedIce = "Regular Ice";
     addToOrderButton.textContent = "Add to Order";
     backButton.textContent = "Back";
     updateCheckoutButton();
@@ -199,8 +208,12 @@ function showDrinkCustomization(item, orderItem = null) {
     editingItem = orderItem;
     selectedSize = drinkSizes.find(size => size.multiplier === (orderItem?.sizeMultiplier ?? 1)) ?? drinkSizes[0];
     selectedSweetness = orderItem?.sweetness ?? 100;
+    selectedTemperature = orderItem?.temperature ?? "Cold";
+    selectedIce = orderItem?.ice ?? "Regular Ice";
     showSizeOptions();
     showSweetnessOptions();
+    showTemperatureOptions();
+    showIceOptions();
     menuTitle.textContent = editingItem ? "Edit Drink" : "Customize Drink";
     addToOrderButton.textContent = editingItem ? "Save Changes" : "Add to Order";
     backButton.textContent = editingItem ? "Cancel" : "Back";
@@ -348,6 +361,50 @@ function showSweetnessOptions() {
     });
 }
 
+// Temperature and ice are visual customizations, like sweetness.
+function showTemperatureOptions() {
+    temperatureOptions.replaceChildren();
+
+    temperatures.forEach(temperature => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "temperature-button";
+        button.textContent = temperature;
+        button.setAttribute("aria-pressed", String(temperature === selectedTemperature));
+        button.addEventListener("click", () => {
+            if (checkoutInProgress) return;
+            selectedTemperature = temperature;
+            for (const option of temperatureOptions.children) {
+                option.setAttribute("aria-pressed", String(option === button));
+            }
+            iceSection.hidden = selectedTemperature !== "Cold";
+        });
+        temperatureOptions.appendChild(button);
+    });
+
+    iceSection.hidden = selectedTemperature !== "Cold";
+}
+
+function showIceOptions() {
+    iceOptions.replaceChildren();
+
+    iceLevels.forEach(level => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "ice-button";
+        button.textContent = level;
+        button.setAttribute("aria-pressed", String(level === selectedIce));
+        button.addEventListener("click", () => {
+            if (checkoutInProgress || selectedTemperature !== "Cold") return;
+            selectedIce = level;
+            for (const option of iceOptions.children) {
+                option.setAttribute("aria-pressed", String(option === button));
+            }
+        });
+        iceOptions.appendChild(button);
+    });
+}
+
 // Get the selected add-ons
 function getSelectedAddOns() {
     return Array.from(addonList.querySelectorAll("input:checked"))
@@ -396,6 +453,8 @@ addToOrderButton.addEventListener("click", () => {
         sizeLabel: selectedSize.label,
         sizeMultiplier: selectedSize.multiplier,
         sweetness: selectedSweetness,
+        temperature: selectedTemperature,
+        ice: selectedTemperature === "Cold" ? selectedIce : null,
         quantity: editingItem?.quantity ?? 1,
         addOns: selectedAddOns.map(addOn => {
             const portion = portions.find(portion => portion.multiplier === addOn.multiplier);
@@ -494,7 +553,14 @@ function updateOrder() {
         toppings.textContent = item.addOns.length ? item.addOns.join(", ") : "No add-ons";
         const sweetness = document.createElement("small");
         sweetness.textContent = "Sweetness: " + (item.sweetness ?? 100) + "%";
-        details.append(name, size, toppings, sweetness);
+        const temperature = document.createElement("small");
+        temperature.textContent = "Temperature: " + (item.temperature ?? "Cold");
+        details.append(name, size, toppings, sweetness, temperature);
+        if ((item.temperature ?? "Cold") === "Cold") {
+            const ice = document.createElement("small");
+            ice.textContent = "Ice: " + (item.ice ?? "Regular Ice");
+            details.appendChild(ice);
+        }
 
         const price = document.createElement("span");
         price.textContent = "$" + (lineTotalCents / 100).toFixed(2);
