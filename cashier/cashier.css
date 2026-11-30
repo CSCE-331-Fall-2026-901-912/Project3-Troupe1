@@ -268,7 +268,19 @@ h2 {
     border: 1px solid var(--border);
     border-radius: 6px;
     padding: 14px;
+}
+
+.addon-label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 1;
+    min-width: 0;
     cursor: pointer;
+}
+
+.addon-label input {
+    flex-shrink: 0;
 }
 
 .addon-option input {
@@ -277,9 +289,47 @@ h2 {
     height: 17px;
 }
 
-.addon-option span:last-child {
-    margin-left: auto;
+.portion-selector {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    flex-shrink: 0;
     color: var(--green);
+}
+
+.portion-selector button {
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--green);
+    background: white;
+    width: 24px;
+    height: 28px;
+    font-size: 20px;
+    line-height: 1;
+    padding: 0;
+    cursor: pointer;
+}
+
+.portion-selector button:hover:not(:disabled) {
+    background: var(--mint);
+}
+
+.portion-selector button:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.portion-name {
+    width: 39px;
+    text-align: center;
+    font-size: 13px;
+}
+
+.addon-price {
+    min-width: 51px;
+    text-align: right;
+    color: var(--green);
+    flex-shrink: 0;
 }
 
 .customization-bottom {

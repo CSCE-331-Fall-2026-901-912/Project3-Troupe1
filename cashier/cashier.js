@@ -2,6 +2,16 @@
 let menuItems = [];
 let addOns = [];
 
+const portions = [
+    { name: "Light", multiplier: 0.75 },
+    { name: "Reg", multiplier: 1 },
+    { name: "Extra", multiplier: 1.25 }
+];
+
+function addOnPriceCents(price, multiplier) {
+    return Math.round(Math.round(price * 100) * multiplier);
+}
+
 const menuGrid = document.getElementById("menuGrid");
 const drinkGrid = document.getElementById("drinkGrid");
 const menuTitle = document.getElementById("menuTitle");
@@ -202,23 +212,77 @@ function showDrinkCustomization(item, orderItem = null) {
     }
 
     availableAddOns.forEach(addOn => {
+        const row = document.createElement("div");
+        row.className = "addon-option";
+
         const label = document.createElement("label");
-        label.className = "addon-option";
+        label.className = "addon-label";
 
         const input = document.createElement("input");
         input.type = "checkbox";
         input.value = addOn.id;
         input.checked = editingItem !== null && editingItem.addOnIds.includes(addOn.id);
-        input.addEventListener("change", updateCustomTotal);
 
         const name = document.createElement("span");
         name.textContent = addOn.name;
+        label.append(input, name);
+
+        let portionIndex = 1;
+        if (input.checked && editingItem.addOnAmounts) {
+            const savedIndex = portions.findIndex(portion =>
+                portion.multiplier === editingItem.addOnAmounts[addOn.id]
+            );
+            if (savedIndex !== -1) portionIndex = savedIndex;
+        }
+
+        const selector = document.createElement("div");
+        selector.className = "portion-selector";
+
+        const previous = document.createElement("button");
+        previous.type = "button";
+        previous.textContent = "‹";
+        previous.setAttribute("aria-label", "Decrease " + addOn.name + " portion");
+
+        const amount = document.createElement("span");
+        amount.className = "portion-name";
+        amount.setAttribute("aria-live", "polite");
+
+        const next = document.createElement("button");
+        next.type = "button";
+        next.textContent = "›";
+        next.setAttribute("aria-label", "Increase " + addOn.name + " portion");
+        selector.append(previous, amount, next);
 
         const price = document.createElement("span");
-        price.textContent = "+$" + addOn.price.toFixed(2);
+        price.className = "addon-price";
 
-        label.append(input, name, price);
-        addonList.appendChild(label);
+        function refreshPortion() {
+            const portion = portions[portionIndex];
+            input.dataset.multiplier = portion.multiplier;
+            amount.textContent = portion.name;
+            price.textContent = "+$" + (addOnPriceCents(addOn.price, portion.multiplier) / 100).toFixed(2);
+            previous.disabled = !input.checked || portionIndex === 0;
+            next.disabled = !input.checked || portionIndex === portions.length - 1;
+            updateCustomTotal();
+        }
+
+        input.addEventListener("change", refreshPortion);
+        previous.addEventListener("click", () => {
+            if (input.checked && portionIndex > 0) {
+                portionIndex--;
+                refreshPortion();
+            }
+        });
+        next.addEventListener("click", () => {
+            if (input.checked && portionIndex < portions.length - 1) {
+                portionIndex++;
+                refreshPortion();
+            }
+        });
+
+        row.append(label, selector, price);
+        addonList.appendChild(row);
+        refreshPortion();
     });
 
     updateCustomTotal();
@@ -227,7 +291,10 @@ function showDrinkCustomization(item, orderItem = null) {
 // Get the selected add-ons
 function getSelectedAddOns() {
     return Array.from(addonList.querySelectorAll("input:checked"))
-        .map(input => addOns.find(addOn => addOn.id === Number(input.value)))
+        .map(input => {
+            const addOn = addOns.find(addOn => addOn.id === Number(input.value));
+            return addOn ? { ...addOn, multiplier: Number(input.dataset.multiplier) } : null;
+        })
         .filter(Boolean);
 }
 
@@ -235,7 +302,7 @@ function getSelectedAddOns() {
 function getDrinkTotal(drink, selectedAddOns) {
     let cents = Math.round(drink.price * 100);
     selectedAddOns.forEach(addOn => {
-        cents += Math.round(addOn.price * 100);
+        cents += addOnPriceCents(addOn.price, addOn.multiplier);
     });
     return cents / 100;
 }
@@ -258,8 +325,12 @@ addToOrderButton.addEventListener("click", () => {
     const updatedItem = {
         id: selectedDrink.id,
         name: selectedDrink.name,
-        addOns: selectedAddOns.map(addOn => addOn.name),
+        addOns: selectedAddOns.map(addOn => {
+            const portion = portions.find(portion => portion.multiplier === addOn.multiplier);
+            return addOn.name + " (" + portion.name + ")";
+        }),
         addOnIds: selectedAddOns.map(addOn => addOn.id),
+        addOnAmounts: Object.fromEntries(selectedAddOns.map(addOn => [addOn.id, addOn.multiplier])),
         total: total
     };
 
@@ -398,7 +469,8 @@ document.getElementById("checkoutButton").addEventListener("click", async () => 
             body: JSON.stringify({
                 items: currentOrder.map(item => ({
                     id: item.id,
-                    addOnIds: item.addOnIds
+                    addOnIds: item.addOnIds,
+                    addOnAmounts: item.addOnAmounts
                 }))
             })
         });

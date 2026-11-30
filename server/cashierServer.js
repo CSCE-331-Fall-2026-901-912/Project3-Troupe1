@@ -3,6 +3,21 @@ const express = require('express');
 const pool = require('./db.js');
 
 const router = express.Router();
+const allowedMultipliers = [0.75, 1, 1.25];
+
+// Older cashier and kiosk orders use regular portions by default.
+function getAddOnMultiplier(item, addOnId) {
+    return item.addOnAmounts?.[addOnId] ?? 1;
+}
+
+function validAddOnAmounts(item) {
+    if (item.addOnAmounts === undefined) return true;
+    const amounts = item.addOnAmounts;
+    return amounts !== null && typeof amounts === 'object' && !Array.isArray(amounts) &&
+        Object.keys(amounts).length === item.addOnIds.length &&
+        item.addOnIds.every(id => Object.hasOwn(amounts, id) &&
+            allowedMultipliers.includes(amounts[id]));
+}
 
 // Load current menu items for the cashier
 router.get('/menu', async (req, res) => {
@@ -159,9 +174,9 @@ async function deductIngredients(client, items, menuIds, addOnIngredients) {
     // Store the total amount needed for each ingredient
     const amounts = new Map();
 
-    function addUsage(recipe) {
+    function addUsage(recipe, multiplier = 1) {
         const ingredientId = Number(recipe.inventoryid);
-        const thousandths = amountInThousandths(recipe);
+        const thousandths = Math.round(amountInThousandths(recipe) * multiplier);
 
         if (!Number.isSafeInteger(thousandths) || thousandths <= 0) {
             throw new Error('Invalid ingredient usage amount');
@@ -189,7 +204,7 @@ async function deductIngredients(client, items, menuIds, addOnIngredients) {
         }
 
         // Add required ingredients
-        recipes.forEach(addUsage);
+        recipes.forEach(recipe => addUsage(recipe));
 
         // Add only the toppings actually selected
         for (const addOnId of item.addOnIds) {
@@ -206,7 +221,7 @@ async function deductIngredients(client, items, menuIds, addOnIngredients) {
                 throw error;
             }
 
-            addUsage(recipe);
+            addUsage(recipe, getAddOnMultiplier(item, addOnId));
         }
     }
 
@@ -251,7 +266,8 @@ router.post('/orders', async (req, res) => {
             !item.addOnIds.every(id =>
                 Number.isInteger(id) && id > 0 && id !== 100
             ) ||
-            new Set(item.addOnIds).size !== item.addOnIds.length) {
+            new Set(item.addOnIds).size !== item.addOnIds.length ||
+            !validAddOnAmounts(item)) {
             return res.status(400).json({
                 error: 'Invalid drink or add-on selection'
             });
@@ -333,7 +349,8 @@ router.post('/orders', async (req, res) => {
             totalCents += Math.round(menuPrices.get(item.id) * 100);
 
             for (const addOnId of item.addOnIds) {
-                totalCents += Math.round(addOnPrices.get(addOnId) * 100);
+                const cents = Math.round(addOnPrices.get(addOnId) * 100);
+                totalCents += Math.round(cents * getAddOnMultiplier(item, addOnId));
             }
         }
 
