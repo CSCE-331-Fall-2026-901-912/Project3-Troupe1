@@ -24,7 +24,7 @@
           <button class="category" data-category="Coffee" data-i18n="Coffee">Coffee</button>
           <button class="category" data-category="Smoothie" data-i18n="Smoothie">Smoothie</button>
           <button class="category" data-category="Seasonal" data-i18n="Seasonal Drink">Seasonal Drink</button>
-          <button class="category" data-category="Favorites" data-i18n="Favorites">Favorites</button>
+          <button class="category" data-category="Chatbot" data-i18n="AI Drink Finder">AI Drink Finder</button>
         </nav>
         <main class="menu-content">
           <div class="language-bar" id="languageBar">
@@ -51,6 +51,14 @@
           <button type="button" id="highContrastToggle" aria-pressed="false">High Contrast: OFF</button>
           <h2 class="menu-heading" id="categoryHeading">Milk Tea</h2>
           <div class="items" id="drinkGrid"></div>
+          <section id="chatbot" hidden aria-labelledby="categoryHeading">
+            <div class="chat-header">
+              <strong data-i18n="Jade Turtle AI">Jade Turtle AI</strong>
+              <button type="button" class="chat-button" id="chatStartOver" data-i18n="Start Over">Start Over</button>
+            </div>
+            <div id="chatMessages" role="log" aria-live="polite" aria-relevant="additions text"></div>
+            <div id="chatChoices"></div>
+          </section>
         </main>
       </div>
       <div class="cart-bar">
@@ -58,6 +66,7 @@
           <strong id="cartCount">Cart (0)</strong>
           <span id="cartBarTotal">$0.00</span>
         </div>
+        <button class="secondary" id="resetOrder" data-i18n="Reset Order">Reset Order</button>
         <button class="primary" id="cartLink" data-i18n="View Cart">View Cart</button>
       </div>
     </section>
@@ -96,6 +105,13 @@
       </div>
     </section>
   </div>
+  <dialog id="resetDialog">
+    <p data-i18n="Clear your cart and start a new order?">Clear your cart and start a new order?</p>
+    <div class="actions">
+      <button class="secondary" id="cancelReset" data-i18n="Cancel">Cancel</button>
+      <button class="primary" id="confirmReset" data-i18n="Reset Order">Reset Order</button>
+    </div>
+  </dialog>
   <script src="kiosk.js"></script>
 </body>
 </html>
