@@ -332,3 +332,55 @@ h2 {
 .order-item span {
     white-space: nowrap;
 }
+
+/* Edit and remove controls for each drink in the order */
+.order-item-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.order-item-actions {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.edit-drink-button {
+    background: var(--light);
+    color: var(--green);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 5px 8px;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.edit-drink-button:hover {
+    background: var(--mint);
+}
+
+.remove-drink-button {
+    background: transparent;
+    color: #b42318;
+    border: none;
+    border-radius: 4px;
+    width: 26px;
+    height: 26px;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.remove-drink-button:hover {
+    background: #fce8e6;
+}
+
+.edit-drink-button:disabled,
+.remove-drink-button:disabled,
+.add-order-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
