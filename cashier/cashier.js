@@ -5,7 +5,7 @@ let addOns = [];
 const maxOrderQuantity = 100;
 const sweetnessLevels = [0, 25, 50, 75, 100, 125, 150];
 const temperatures = ["Cold", "Hot"];
-const iceLevels = ["No Ice", "Light Ice", "Regular Ice", "Extra Ice"];
+const iceLevels = [0, 25, 50, 75, 100, 125, 150];
 
 const drinkSizes = [
     { name: "Medium", label: "Medium", multiplier: 1, upchargeCents: 0 },
@@ -29,6 +29,7 @@ const backButton = document.getElementById("backButton");
 const customization = document.getElementById("customization");
 const addonList = document.getElementById("addonList");
 const sizeOptions = document.getElementById("sizeOptions");
+const sweetnessSection = document.getElementById("sweetnessSection");
 const sweetnessOptions = document.getElementById("sweetnessOptions");
 const temperatureOptions = document.getElementById("temperatureOptions");
 const iceSection = document.getElementById("iceSection");
@@ -41,7 +42,7 @@ let selectedDrink = null;
 let selectedSize = drinkSizes[0];
 let selectedSweetness = 100;
 let selectedTemperature = "Cold";
-let selectedIce = "Regular Ice";
+let selectedIce = 100;
 let currentOrder = [];
 let editingItem = null;
 let checkoutInProgress = false;
@@ -194,10 +195,14 @@ function resetCustomization() {
     selectedSize = drinkSizes[0];
     selectedSweetness = 100;
     selectedTemperature = "Cold";
-    selectedIce = "Regular Ice";
+    selectedIce = 100;
     addToOrderButton.textContent = "Add to Order";
     backButton.textContent = "Back";
     updateCheckoutButton();
+}
+
+function isSeasonal(item) {
+    return item.category === "Seasonal" || item.category === "Seasonal Drink";
 }
 
 // Open drink customization, with existing add-ons selected when editing
@@ -207,9 +212,9 @@ function showDrinkCustomization(item, orderItem = null) {
     selectedDrink = item;
     editingItem = orderItem;
     selectedSize = drinkSizes.find(size => size.multiplier === (orderItem?.sizeMultiplier ?? 1)) ?? drinkSizes[0];
-    selectedSweetness = orderItem?.sweetness ?? 100;
+    selectedSweetness = isSeasonal(item) ? null : (orderItem?.sweetness ?? 100);
     selectedTemperature = orderItem?.temperature ?? "Cold";
-    selectedIce = orderItem?.ice ?? "Regular Ice";
+    selectedIce = orderItem?.ice ?? 100;
     showSizeOptions();
     showSweetnessOptions();
     showTemperatureOptions();
@@ -230,7 +235,7 @@ function showDrinkCustomization(item, orderItem = null) {
     let availableAddOns = addOns;
 
     // Preserve the Project 2 customization rules
-    if (item.category === "Seasonal" || item.category === "Seasonal Drink") {
+    if (isSeasonal(item)) {
         availableAddOns = [];
     } else if (item.id === 20) {
         availableAddOns = addOns.filter(addOn => addOn.name !== "Grass Jelly");
@@ -340,9 +345,11 @@ function showSizeOptions() {
     });
 }
 
-// Sweetness is only used by the current order on the cashier screen.
+// Choose the sweetness level for the order.
 function showSweetnessOptions() {
     sweetnessOptions.replaceChildren();
+    sweetnessSection.hidden = isSeasonal(selectedDrink);
+    if (sweetnessSection.hidden) return;
 
     sweetnessLevels.forEach(level => {
         const button = document.createElement("button");
@@ -361,7 +368,7 @@ function showSweetnessOptions() {
     });
 }
 
-// Temperature and ice are visual customizations, like sweetness.
+// Choose the temperature and ice level for the order.
 function showTemperatureOptions() {
     temperatureOptions.replaceChildren();
 
@@ -392,7 +399,7 @@ function showIceOptions() {
         const button = document.createElement("button");
         button.type = "button";
         button.className = "ice-button";
-        button.textContent = level;
+        button.textContent = level + "%";
         button.setAttribute("aria-pressed", String(level === selectedIce));
         button.addEventListener("click", () => {
             if (checkoutInProgress || selectedTemperature !== "Cold") return;
@@ -551,14 +558,18 @@ function updateOrder() {
         size.textContent = "Size: " + (item.sizeLabel ?? "Medium");
         const toppings = document.createElement("small");
         toppings.textContent = item.addOns.length ? item.addOns.join(", ") : "No add-ons";
-        const sweetness = document.createElement("small");
-        sweetness.textContent = "Sweetness: " + (item.sweetness ?? 100) + "%";
+        details.append(name, size, toppings);
+        if (item.sweetness !== null) {
+            const sweetness = document.createElement("small");
+            sweetness.textContent = "Sweetness: " + (item.sweetness ?? 100) + "%";
+            details.appendChild(sweetness);
+        }
         const temperature = document.createElement("small");
         temperature.textContent = "Temperature: " + (item.temperature ?? "Cold");
-        details.append(name, size, toppings, sweetness, temperature);
+        details.appendChild(temperature);
         if ((item.temperature ?? "Cold") === "Cold") {
             const ice = document.createElement("small");
-            ice.textContent = "Ice: " + (item.ice ?? "Regular Ice");
+            ice.textContent = "Ice: " + (item.ice ?? 100) + "%";
             details.appendChild(ice);
         }
 
@@ -632,7 +643,6 @@ backButton.addEventListener("click", () => {
 });
 
 // Submit cashier orders to the backend
-// This is the same checkout behavior that was working in Step 2.
 document.getElementById("checkoutButton").addEventListener("click", async () => {
     if (currentOrder.length === 0 || editingItem !== null || checkoutInProgress) return;
 
@@ -655,6 +665,9 @@ document.getElementById("checkoutButton").addEventListener("click", async () => 
                 items: currentOrder.flatMap(item => Array.from({ length: item.quantity }, () => ({
                     id: item.id,
                     sizeMultiplier: item.sizeMultiplier,
+                    sweetnessLevel: item.sweetness,
+                    iceLevel: item.temperature === "Hot" ? 0 : item.ice,
+                    temperature: item.temperature,
                     addOnIds: item.addOnIds,
                     addOnAmounts: item.addOnAmounts
                 })))
