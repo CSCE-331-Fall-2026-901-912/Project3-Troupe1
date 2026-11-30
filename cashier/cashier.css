@@ -332,6 +332,33 @@ h2 {
     flex-shrink: 0;
 }
 
+.sweetness-options {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 10px;
+}
+
+.sweetness-button {
+    background: var(--light);
+    color: var(--green);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px 8px;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.sweetness-button:hover {
+    background: var(--mint);
+}
+
+.sweetness-button[aria-pressed="true"] {
+    background: var(--green);
+    border-color: var(--green);
+    color: white;
+    font-weight: bold;
+}
+
 .customization-bottom {
     display: flex;
     align-items: center;

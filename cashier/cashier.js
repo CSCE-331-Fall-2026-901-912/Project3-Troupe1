@@ -2,6 +2,8 @@
 let menuItems = [];
 let addOns = [];
 
+const sweetnessLevels = [0, 25, 50, 75, 100, 125, 150];
+
 const portions = [
     { name: "Light", multiplier: 0.75 },
     { name: "Reg", multiplier: 1 },
@@ -18,11 +20,13 @@ const menuTitle = document.getElementById("menuTitle");
 const backButton = document.getElementById("backButton");
 const customization = document.getElementById("customization");
 const addonList = document.getElementById("addonList");
+const sweetnessOptions = document.getElementById("sweetnessOptions");
 const orderList = document.getElementById("orderList");
 const popularDrinks = document.getElementById("popularDrinks");
 
 let currentCategory = "";
 let selectedDrink = null;
+let selectedSweetness = 100;
 let currentOrder = [];
 let editingItem = null;
 let checkoutInProgress = false;
@@ -172,6 +176,7 @@ function showCategories() {
 function resetCustomization() {
     editingItem = null;
     selectedDrink = null;
+    selectedSweetness = 100;
     addToOrderButton.textContent = "Add to Order";
     backButton.textContent = "Back";
     updateCheckoutButton();
@@ -183,6 +188,8 @@ function showDrinkCustomization(item, orderItem = null) {
 
     selectedDrink = item;
     editingItem = orderItem;
+    selectedSweetness = orderItem?.sweetness ?? 100;
+    showSweetnessOptions();
     menuTitle.textContent = editingItem ? "Edit Drink" : "Customize Drink";
     addToOrderButton.textContent = editingItem ? "Save Changes" : "Add to Order";
     backButton.textContent = editingItem ? "Cancel" : "Back";
@@ -288,6 +295,27 @@ function showDrinkCustomization(item, orderItem = null) {
     updateCustomTotal();
 }
 
+// Sweetness is only used by the current order on the cashier screen.
+function showSweetnessOptions() {
+    sweetnessOptions.replaceChildren();
+
+    sweetnessLevels.forEach(level => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "sweetness-button";
+        button.textContent = level + "%";
+        button.setAttribute("aria-pressed", String(level === selectedSweetness));
+        button.addEventListener("click", () => {
+            if (checkoutInProgress) return;
+            selectedSweetness = level;
+            for (const option of sweetnessOptions.children) {
+                option.setAttribute("aria-pressed", String(option === button));
+            }
+        });
+        sweetnessOptions.appendChild(button);
+    });
+}
+
 // Get the selected add-ons
 function getSelectedAddOns() {
     return Array.from(addonList.querySelectorAll("input:checked"))
@@ -325,6 +353,7 @@ addToOrderButton.addEventListener("click", () => {
     const updatedItem = {
         id: selectedDrink.id,
         name: selectedDrink.name,
+        sweetness: selectedSweetness,
         addOns: selectedAddOns.map(addOn => {
             const portion = portions.find(portion => portion.multiplier === addOn.multiplier);
             return addOn.name + " (" + portion.name + ")";
@@ -402,7 +431,9 @@ function updateOrder() {
         name.textContent = item.name;
         const toppings = document.createElement("small");
         toppings.textContent = item.addOns.length ? item.addOns.join(", ") : "No add-ons";
-        details.append(name, toppings);
+        const sweetness = document.createElement("small");
+        sweetness.textContent = "Sweetness: " + (item.sweetness ?? 100) + "%";
+        details.append(name, toppings, sweetness);
 
         const price = document.createElement("span");
         price.textContent = "$" + item.total.toFixed(2);
