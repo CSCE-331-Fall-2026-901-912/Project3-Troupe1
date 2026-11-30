@@ -63,6 +63,16 @@ router.get('/sales-category', async (req, res) => {
     }
 });
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function normalizeEmail(value) {
+    if (value === undefined || value === null) return null;
+    if (typeof value !== 'string') return undefined;
+    const email = value.trim().toLowerCase();
+    if (!email) return null;
+    return EMAIL_PATTERN.test(email) ? email : undefined;
+}
+
 router.get('/employees', async (req, res) => {
     try {
         const result = await pool.query(employeeListSQL);
@@ -78,6 +88,7 @@ router.get('/employees', async (req, res) => {
 router.post('/employees', async (req, res) => {
     try {
         const { employeeID, firstName, lastName, position } = req.body;
+        const email = normalizeEmail(req.body.email);
         if (
             !Number.isSafeInteger(employeeID) ||
             employeeID <= 0 ||
@@ -86,19 +97,22 @@ router.post('/employees', async (req, res) => {
             typeof lastName !== 'string' ||
             !lastName.trim() ||
             typeof position !== 'string' ||
-            !position.trim()
+            !position.trim() ||
+            !email
         ) {
             return res.status(400).json({
-                error: 'Valid employee information is required'
+                error: 'Valid employee information and email are required'
             });
         }
-        const result = await pool.query(employeeAddSQL, [employeeID, firstName.trim(), lastName.trim(), position.trim()]);
+        const result = await pool.query(employeeAddSQL, [employeeID, firstName.trim(), lastName.trim(), position.trim(), email]);
         res.status(201).json(result.rows[0]);
     } catch (error) {
         console.error('Add Employee Error:', error);
         if (error.code === '23505') {
             return res.status(409).json({
-                error: 'Employee ID already exists'
+                error: String(error.constraint || '').toLowerCase().includes('email')
+                    ? 'That email is already used by another employee'
+                    : 'Employee ID already exists'
             });
         }
         res.status(500).json({
@@ -143,6 +157,7 @@ router.put('/employees/:id', async (req, res) => {
     try {
         const employeeID = Number(req.params.id);
         const { firstName, lastName, position } = req.body;
+        const email = normalizeEmail(req.body.email);
         if (
             !Number.isSafeInteger(employeeID) ||
             employeeID <= 0 ||
@@ -151,14 +166,15 @@ router.put('/employees/:id', async (req, res) => {
             typeof lastName !== 'string' ||
             !lastName.trim() ||
             typeof position !== 'string' ||
-            !position.trim()
+            !position.trim() ||
+            email === undefined
         ) {
             return res.status(400).json({
                 error: 'Valid employee information is required'
             });
         }
 
-        const result = await pool.query(employeeEditSQL, [firstName.trim(), lastName.trim(), position.trim(), employeeID]);
+        const result = await pool.query(employeeEditSQL, [firstName.trim(), lastName.trim(), position.trim(), email, employeeID]);
         if (result.rowCount === 0) {
             return res.status(404).json({
                 error: 'Employee not found'
@@ -167,6 +183,11 @@ router.put('/employees/:id', async (req, res) => {
         res.json(result.rows[0]);
     } catch (error) {
         console.error('Edit Employee Error:', error);
+        if (error.code === '23505') {
+            return res.status(409).json({
+                error: 'That email is already used by another employee'
+            });
+        }
         res.status(500).json({
             error: 'Failed to edit employee'
         });

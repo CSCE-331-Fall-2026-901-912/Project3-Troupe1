@@ -215,6 +215,32 @@
     transition: none;
   }
 }
+
+.account {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  align-self: flex-start;
+  font-size: .9rem;
+  color: #d5e9df;
+}
+
+.sign-out {
+  padding: 8px 14px;
+  color: var(--jade-dark);
+  background: var(--white);
+  border-radius: 8px;
+  font-weight: bold;
+  text-decoration: none;
+}
+
+.sign-out:hover,
+.sign-out:focus-visible {
+  background: var(--jade-light);
+  outline: 3px solid #b7d9c8;
+  outline-offset: 2px;
+}
   </style>
 </head>
 <body>
@@ -224,6 +250,10 @@
       <h1>The Jade Turtle</h1>
       <p>Internal Interface Portal</p>
       <p>Troupe_01</p>
+    </div>
+    <div class="account" id="account" hidden>
+      <span id="accountEmail"></span>
+      <a class="sign-out" href="/auth/logout">Sign out</a>
     </div>
   </header>
 
@@ -262,5 +292,16 @@
 
     <footer>The Jade Turtle · Internal Use</footer>
   </main>
+
+  <script>
+    fetch("/auth/me")
+      .then(res => (res.ok ? res.json() : null))
+      .then(user => {
+        if (!user) return;
+        document.getElementById("accountEmail").textContent = user.email || user.name;
+        document.getElementById("account").hidden = false;
+      })
+      .catch(() => {});
+  </script>
 </body>
 </html>
