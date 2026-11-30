@@ -97,7 +97,7 @@ function amountInThousandths(recipe) {
 }
 
 // Deduct all ingredients needed for the cashier order
-async function deductIngredients(client, items, menuIds, addOnIngredients) {
+async function deductIngredients(client, items, menuIds, addOnIngredients, sweetnessMultipliers) {
 
     // Verify that the database supports decimal ingredient amounts
     const schema = await client.query(
@@ -136,6 +136,7 @@ async function deductIngredients(client, items, menuIds, addOnIngredients) {
 
     const baseRecipes = new Map();
     const optionalRecipes = new Map();
+    const sweetnessRecipes = new Map();
 
     // Separate required ingredients from optional toppings
     for (const recipe of result.rows) {
@@ -147,6 +148,13 @@ async function deductIngredients(client, items, menuIds, addOnIngredients) {
             }
 
             baseRecipes.get(menuId).push(recipe);
+
+        } else if (usageType === 'sweetness') {
+            if (!sweetnessRecipes.has(menuId)) {
+                sweetnessRecipes.set(menuId, []);
+            }
+
+            sweetnessRecipes.get(menuId).push(recipe);
 
         } else if (recipe.usagetype === 'Optional') {
             optionalRecipes.set(
@@ -166,6 +174,8 @@ async function deductIngredients(client, items, menuIds, addOnIngredients) {
         if (!Number.isSafeInteger(thousandths) || thousandths <= 0) {
             throw new Error('Invalid ingredient usage amount');
         }
+
+        if (thousandths === 0) return;
 
         const newAmount = (amounts.get(ingredientId) || 0) + thousandths;
 
@@ -190,6 +200,19 @@ async function deductIngredients(client, items, menuIds, addOnIngredients) {
 
         // Add required ingredients
         recipes.forEach(addUsage);
+
+        const multiplier = sweetnessMultipliers.get(item.sweetnessLevel);
+        if (multiplier === undefined) {
+            const error = new Error('Invalid sweetness level');
+            error.statusCode = 400;
+            throw error;
+        }
+
+        const sweetness = sweetnessRecipes.get(item.id) || [];
+
+        sweetness.forEach(recipe => {
+            addUsage(recipe, multiplier);
+        });
 
         // Add only the toppings actually selected
         for (const addOnId of item.addOnIds) {
@@ -270,6 +293,15 @@ router.post('/orders', async (req, res) => {
         );
 
         const menuIds = [...new Set(items.map(item => item.id))];
+
+        const sweetnessResult = await client.query('SELECT SweetnessLevel, Multiplier FROM SweetnessLevel');
+
+        const sweetnessMultipliers = new Map(
+            sweetnessResult.rows.map(row => [
+            Number(row.sweetnesslevel),
+            Number(row.multiplier)
+            ])
+        );
 
         const selectedAddOnIds = [
             ...new Set(items.flatMap(item => item.addOnIds))
@@ -352,7 +384,8 @@ router.post('/orders', async (req, res) => {
             client,
             items,
             menuIds,
-            addOnIngredients
+            addOnIngredients,
+            sweetnessMultipliers
         );
 
         // Generate the next order and item IDs
