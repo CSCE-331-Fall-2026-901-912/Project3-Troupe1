@@ -4,10 +4,16 @@ const pool = require('./db.js');
 
 const router = express.Router();
 const allowedMultipliers = [0.75, 1, 1.25];
+const allowedSizeMultipliers = [1, 1.25];
 
 // Older cashier and kiosk orders use regular portions by default.
 function getAddOnMultiplier(item, addOnId) {
     return item.addOnAmounts?.[addOnId] ?? 1;
+}
+
+// Older cashier and kiosk orders use medium size by default.
+function getSizeMultiplier(item) {
+    return item.sizeMultiplier ?? 1;
 }
 
 function validAddOnAmounts(item) {
@@ -204,7 +210,8 @@ async function deductIngredients(client, items, menuIds, addOnIngredients) {
         }
 
         // Add required ingredients
-        recipes.forEach(recipe => addUsage(recipe));
+        const sizeMultiplier = getSizeMultiplier(item);
+        recipes.forEach(recipe => addUsage(recipe, sizeMultiplier));
 
         // Add only the toppings actually selected
         for (const addOnId of item.addOnIds) {
@@ -221,7 +228,10 @@ async function deductIngredients(client, items, menuIds, addOnIngredients) {
                 throw error;
             }
 
-            addUsage(recipe, getAddOnMultiplier(item, addOnId));
+            addUsage(
+                recipe,
+                sizeMultiplier * getAddOnMultiplier(item, addOnId)
+            );
         }
     }
 
@@ -262,6 +272,7 @@ router.post('/orders', async (req, res) => {
     // Validate drink and add-on IDs
     for (const item of items) {
         if (!item || !Number.isInteger(item.id) || item.id <= 0 ||
+            !allowedSizeMultipliers.includes(getSizeMultiplier(item)) ||
             !Array.isArray(item.addOnIds) || item.addOnIds.length > 8 ||
             !item.addOnIds.every(id =>
                 Number.isInteger(id) && id > 0 && id !== 100
@@ -347,6 +358,10 @@ router.post('/orders', async (req, res) => {
 
         for (const item of items) {
             totalCents += Math.round(menuPrices.get(item.id) * 100);
+
+            if (getSizeMultiplier(item) === 1.25) {
+                totalCents += 50;
+            }
 
             for (const addOnId of item.addOnIds) {
                 const cents = Math.round(addOnPrices.get(addOnId) * 100);
