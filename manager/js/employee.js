@@ -24,6 +24,9 @@ async function loadEmployees() {
             const positionCell = document.createElement('td');
             positionCell.textContent = employee.position;
 
+            const emailCell = document.createElement('td');
+            emailCell.textContent = employee.email || '';
+
             const actionCell = document.createElement('td');
 
             const editButton = document.createElement('button');
@@ -42,6 +45,7 @@ async function loadEmployees() {
             row.appendChild(idCell);
             row.appendChild(nameCell);
             row.appendChild(positionCell);
+            row.appendChild(emailCell);
             row.appendChild(actionCell);
 
             employeeBody.appendChild(row);
@@ -64,7 +68,9 @@ async function addEmployee() {
     if (lastName === null) return;
     const position = prompt('Enter Position:');
     if (position === null) return;
-    if (!firstName.trim() || !lastName.trim() || !position.trim()) {
+    const email = prompt('Enter Login Email (Google account):');
+    if (email === null) return;
+    if (!firstName.trim() || !lastName.trim() || !position.trim() || !email.trim()) {
         alert('All fields are required.');
         return;
     }
@@ -73,7 +79,7 @@ async function addEmployee() {
         const response = await fetch('/api/manager/employees', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({employeeID, firstName, lastName, position})
+            body: JSON.stringify({employeeID, firstName, lastName, position, email})
         });
 
         if (!response.ok) {
@@ -123,8 +129,11 @@ async function editEmployee(employee) {
     const position = prompt('Enter Position:', employee.position);
     if (position === null) return;
 
+    const email = prompt('Enter Login Email (leave blank to remove login access):', employee.email || '');
+    if (email === null) return;
+
     if (!firstName.trim() || !lastName.trim() || !position.trim()) {
-        alert('All fields are required.');
+        alert('First name, last name, and position are required.');
         return;
     }
 
@@ -139,7 +148,8 @@ async function editEmployee(employee) {
                 body: JSON.stringify({
                     firstName,
                     lastName,
-                    position
+                    position,
+                    email
                 })
             }
         );
