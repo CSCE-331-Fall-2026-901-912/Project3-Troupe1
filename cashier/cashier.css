@@ -332,6 +332,36 @@ h2 {
     flex-shrink: 0;
 }
 
+.size-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 180px));
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.size-button {
+    background: var(--light);
+    color: var(--green);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px 10px;
+    font-size: 15px;
+    cursor: pointer;
+    text-align: center;
+}
+
+.size-button:hover {
+    background: var(--mint);
+}
+
+.size-button[aria-pressed="true"] {
+    background: var(--green);
+    border-color: var(--green);
+    color: white;
+    font-weight: bold;
+}
+
+/* Sweetness selection is visual only */
 .sweetness-options {
     display: grid;
     grid-template-columns: repeat(7, 1fr);
@@ -460,4 +490,41 @@ h2 {
 .add-order-button:disabled {
     opacity: 0.5;
     cursor: not-allowed;
+}
+
+/* Tap-friendly quantity buttons for each customized drink */
+.quantity-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.quantity-controls button {
+    width: 40px;
+    height: 40px;
+    background: var(--light);
+    color: var(--green);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 22px;
+    line-height: 1;
+    padding: 0;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.quantity-controls button:hover:not(:disabled) {
+    background: var(--mint);
+}
+
+.quantity-controls button:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.quantity-number {
+    min-width: 24px;
+    text-align: center;
+    font-weight: bold;
+    color: var(--green);
 }
