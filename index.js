@@ -2,6 +2,8 @@ require('dotenv').config();
 
 const express = require('express');
 const path = require('path');
+const fs = require('fs');
+const pool = require('./server/db.js');
 const session = require('express-session');
 const passport = require('passport');
 const GoogleStrategy = require('passport-google-oauth20').Strategy;
@@ -12,6 +14,8 @@ const port = process.env.PORT || 3000;
 const managerRoutes = require('./server/managerServer.js');
 const kioskRoutes = require('./server/kioskServer.js');
 const cashierRoutes = require('./server/cashierServer.js');
+
+const employeeByEmailSQL = fs.readFileSync(path.join(__dirname, 'server', 'queries', 'employee_find_by_email.sql'), 'utf8');
 
 const isProduction = process.env.NODE_ENV === 'production';
 if (isProduction) app.set('trust proxy', 1);
@@ -36,9 +40,26 @@ passport.use(new GoogleStrategy({
     clientID: process.env.GOOGLE_CLIENT_ID,
     clientSecret: process.env.GOOGLE_CLIENT_SECRET,
     callbackURL: process.env.GOOGLE_CALLBACK_URL
-}, (accessToken, refreshToken, profile, done) => {
-    const email = profile.emails && profile.emails[0] ? profile.emails[0].value : null;
-    done(null, { id: profile.id, name: profile.displayName, email });
+}, async (accessToken, refreshToken, profile, done) => {
+    try {
+        const email = profile.emails && profile.emails[0] ? profile.emails[0].value : null;
+        if (!email) return done(null, false);
+
+        const result = await pool.query(employeeByEmailSQL, [email]);
+        if (!result.rowCount) return done(null, false);
+
+        const employee = result.rows[0];
+        const position = String(employee.position || '').trim().toLowerCase();
+        const role = position === 'manager' || position === 'owner' ? 'manager' : 'cashier';
+        done(null, {
+            id: employee.employeeid,
+            name: `${employee.firstname} ${employee.lastname}`.trim(),
+            email: employee.email,
+            role
+        });
+    } catch (err) {
+        done(err);
+    }
 }));
 
 passport.serializeUser((user, done) => done(null, user));
@@ -49,13 +70,25 @@ function safeNext(value) {
     return value;
 }
 
-function requireLogin(req, res, next) {
-    if (req.isAuthenticated()) return next();
-    if (req.originalUrl.startsWith('/api/')) {
-        return res.status(401).json({ error: 'Login required' });
-    }
-    res.redirect('/login?next=' + encodeURIComponent(req.originalUrl));
+function requireRole(...allowedRoles) {
+    return (req, res, next) => {
+        const isApi = req.originalUrl.startsWith('/api/');
+        if (!req.isAuthenticated()) {
+            if (isApi) return res.status(401).json({ error: 'Login required' });
+            return res.redirect('/login?next=' + encodeURIComponent(req.originalUrl));
+        }
+        if (!allowedRoles.includes(req.user.role)) {
+            if (isApi) return res.status(403).json({ error: 'Access denied' });
+            return res.status(403).send(
+                '<p>Your account does not have access to this page.</p><p><a href="/">Back to Hub</a></p>'
+            );
+        }
+        next();
+    };
 }
+
+const managerOnly = requireRole('manager');
+const managerOrCashier = requireRole('manager', 'cashier');
 
 app.get('/login', (req, res) => {
     res.sendFile(path.join(__dirname, 'login', 'login.html'));
@@ -78,7 +111,7 @@ app.get('/auth/google/callback',
 
 app.get('/auth/me', (req, res) => {
     if (!req.isAuthenticated()) return res.status(401).json({ error: 'Not logged in' });
-    res.json({ name: req.user.name, email: req.user.email });
+    res.json({ name: req.user.name, email: req.user.email, role: req.user.role });
 });
 
 app.get('/auth/logout', (req, res, next) => {
@@ -90,17 +123,17 @@ app.get('/auth/logout', (req, res, next) => {
 
 app.use('/images', express.static(path.join(__dirname, 'images')));
 app.use('/hub', express.static(path.join(__dirname, 'hub')));
-app.use('/manager', requireLogin, express.static(path.join(__dirname, 'manager')));
-app.use('/cashier', requireLogin, express.static(path.join(__dirname, 'cashier')));
+app.use('/manager', managerOnly, express.static(path.join(__dirname, 'manager')));
+app.use('/cashier', managerOrCashier, express.static(path.join(__dirname, 'cashier')));
 app.use('/kiosk', express.static(path.join(__dirname, 'kiosk')));
 
 app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, 'hub', 'hub.html'));
 });
 
-app.use('/api/manager', requireLogin, managerRoutes);
+app.use('/api/manager', managerOnly, managerRoutes);
 app.use('/api/kiosk', kioskRoutes);
-app.use('/api/cashier', requireLogin, cashierRoutes);
+app.use('/api/cashier', managerOrCashier, cashierRoutes);
 
 app.listen(port, '0.0.0.0', () => {
     console.log(`Server running on port ${port}`);

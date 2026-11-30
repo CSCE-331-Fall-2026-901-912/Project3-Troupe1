@@ -2,6 +2,7 @@ SELECT
     EmployeeID,
     FirstName,
     LastName,
-    Position
+    Position,
+    Email
 FROM Employee
 ORDER BY EmployeeID;
