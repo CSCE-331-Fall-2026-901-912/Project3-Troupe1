@@ -3,6 +3,29 @@ const express = require('express');
 const pool = require('./db.js');
 
 const router = express.Router();
+const allowedMultipliers = [0.75, 1, 1.25];
+const allowedSizeMultipliers = [1, 1.25];
+const allowedLevels = [0, 25, 50, 75, 100, 125, 150];
+const allowedTemperatures = ['Cold', 'Hot'];
+
+// Older cashier and kiosk orders use regular portions by default.
+function getAddOnMultiplier(item, addOnId) {
+    return item.addOnAmounts?.[addOnId] ?? 1;
+}
+
+// Older cashier and kiosk orders use medium size by default.
+function getSizeMultiplier(item) {
+    return item.sizeMultiplier ?? 1;
+}
+
+function validAddOnAmounts(item) {
+    if (item.addOnAmounts === undefined) return true;
+    const amounts = item.addOnAmounts;
+    return amounts !== null && typeof amounts === 'object' && !Array.isArray(amounts) &&
+        Object.keys(amounts).length === item.addOnIds.length &&
+        item.addOnIds.every(id => Object.hasOwn(amounts, id) &&
+            allowedMultipliers.includes(amounts[id]));
+}
 
 // Load current menu items for the cashier
 router.get('/menu', async (req, res) => {
@@ -96,8 +119,20 @@ function amountInThousandths(recipe) {
         `${recipe.recipeunit} vs ${recipe.inventoryunit}`);
 }
 
-// Deduct all ingredients needed for the cashier order
-async function deductIngredients(client, items, menuIds, addOnIngredients) {
+// Read the sweetness multipliers from PostgreSQL.
+async function loadSweetnessMultipliers(client) {
+    const result = await client.query('SELECT SweetnessLevel, Multiplier FROM SweetnessLevel');
+    return new Map(result.rows.map(row => [
+        Number(row.sweetnesslevel), Number(row.multiplier)
+    ]));
+}
+
+// Deduct all ingredients needed for the cashier or kiosk order
+async function deductIngredients(client, items, menuIds, addOnIngredients, sweetnessMultipliers) {
+    // The kiosk still calls this function without sweetness selections.
+    if (sweetnessMultipliers === undefined) {
+        sweetnessMultipliers = await loadSweetnessMultipliers(client);
+    }
 
     // Verify that the database supports decimal ingredient amounts
     const schema = await client.query(
@@ -136,6 +171,7 @@ async function deductIngredients(client, items, menuIds, addOnIngredients) {
 
     const baseRecipes = new Map();
     const optionalRecipes = new Map();
+    const sweetnessRecipes = new Map();
 
     // Separate required ingredients from optional toppings
     for (const recipe of result.rows) {
@@ -148,6 +184,13 @@ async function deductIngredients(client, items, menuIds, addOnIngredients) {
 
             baseRecipes.get(menuId).push(recipe);
 
+        } else if (recipe.usagetype === 'Sweetness') {
+            if (!sweetnessRecipes.has(menuId)) {
+                sweetnessRecipes.set(menuId, []);
+            }
+
+            sweetnessRecipes.get(menuId).push(recipe);
+
         } else if (recipe.usagetype === 'Optional') {
             optionalRecipes.set(
                 `${menuId}:${recipe.inventoryid}`,
@@ -159,13 +202,15 @@ async function deductIngredients(client, items, menuIds, addOnIngredients) {
     // Store the total amount needed for each ingredient
     const amounts = new Map();
 
-    function addUsage(recipe) {
+    function addUsage(recipe, multiplier = 1) {
         const ingredientId = Number(recipe.inventoryid);
-        const thousandths = amountInThousandths(recipe);
+        const thousandths = Math.round(amountInThousandths(recipe) * multiplier);
 
-        if (!Number.isSafeInteger(thousandths) || thousandths <= 0) {
+        if (!Number.isSafeInteger(thousandths) || thousandths < 0) {
             throw new Error('Invalid ingredient usage amount');
         }
+
+        if (thousandths === 0) return;
 
         const newAmount = (amounts.get(ingredientId) || 0) + thousandths;
 
@@ -189,7 +234,21 @@ async function deductIngredients(client, items, menuIds, addOnIngredients) {
         }
 
         // Add required ingredients
-        recipes.forEach(addUsage);
+        const sizeMultiplier = getSizeMultiplier(item);
+        recipes.forEach(recipe => addUsage(recipe, sizeMultiplier));
+
+        const multiplier = sweetnessMultipliers.get(item.sweetnessLevel ?? 100);
+        if (multiplier === undefined) {
+            const error = new Error('Invalid sweetness level');
+            error.statusCode = 400;
+            throw error;
+        }
+
+        const sweetness = sweetnessRecipes.get(item.id) || [];
+
+        sweetness.forEach(recipe => {
+            addUsage(recipe, sizeMultiplier * multiplier);
+        });
 
         // Add only the toppings actually selected
         for (const addOnId of item.addOnIds) {
@@ -206,7 +265,10 @@ async function deductIngredients(client, items, menuIds, addOnIngredients) {
                 throw error;
             }
 
-            addUsage(recipe);
+            addUsage(
+                recipe,
+                sizeMultiplier * getAddOnMultiplier(item, addOnId)
+            );
         }
     }
 
@@ -236,7 +298,7 @@ async function deductIngredients(client, items, menuIds, addOnIngredients) {
 
 // Save an order submitted from the cashier screen
 router.post('/orders', async (req, res) => {
-    const items = req.body && req.body.items;
+    let items = req.body && req.body.items;
 
     if (!Array.isArray(items) || items.length === 0 || items.length > 100) {
         return res.status(400).json({
@@ -247,14 +309,24 @@ router.post('/orders', async (req, res) => {
     // Validate drink and add-on IDs
     for (const item of items) {
         if (!item || !Number.isInteger(item.id) || item.id <= 0 ||
+            !allowedSizeMultipliers.includes(getSizeMultiplier(item)) ||
             !Array.isArray(item.addOnIds) || item.addOnIds.length > 8 ||
             !item.addOnIds.every(id =>
                 Number.isInteger(id) && id > 0 && id !== 100
             ) ||
-            new Set(item.addOnIds).size !== item.addOnIds.length) {
+            new Set(item.addOnIds).size !== item.addOnIds.length ||
+            !validAddOnAmounts(item)) {
             return res.status(400).json({
                 error: 'Invalid drink or add-on selection'
             });
+        }
+
+        if ((item.sweetnessLevel !== undefined && item.sweetnessLevel !== null &&
+                !allowedLevels.includes(item.sweetnessLevel)) ||
+            (item.iceLevel !== undefined && item.iceLevel !== null &&
+                !allowedLevels.includes(item.iceLevel)) ||
+            (item.temperature !== undefined && !allowedTemperatures.includes(item.temperature))) {
+            return res.status(400).json({ error: 'Invalid sweetness, ice or temperature selection' });
         }
     }
 
@@ -271,6 +343,8 @@ router.post('/orders', async (req, res) => {
 
         const menuIds = [...new Set(items.map(item => item.id))];
 
+        const sweetnessMultipliers = await loadSweetnessMultipliers(client);
+
         const selectedAddOnIds = [
             ...new Set(items.flatMap(item => item.addOnIds))
         ];
@@ -285,7 +359,7 @@ router.post('/orders', async (req, res) => {
 
         // Get menu prices from PostgreSQL
         const menuResult = await client.query(
-            'SELECT MenuItemID, Price FROM MenuItem WHERE MenuItemID = ANY($1::int[])',
+            'SELECT MenuItemID, Price, Category FROM MenuItem WHERE MenuItemID = ANY($1::int[])',
             [menuIds]
         );
 
@@ -320,6 +394,28 @@ router.post('/orders', async (req, res) => {
             });
         }
 
+        // Use the database category to enforce seasonal drink customizations.
+        const menuCategories = new Map(
+            menuResult.rows.map(row => [row.menuitemid, row.category])
+        );
+
+        items = items.map(item => {
+            const category = menuCategories.get(item.id);
+            const seasonal = category === 'Seasonal' || category === 'Seasonal Drink';
+            const temperature = item.temperature ?? 'Cold';
+            const sweetnessLevel = seasonal ? null : (item.sweetnessLevel ?? 100);
+            const iceLevel = temperature === 'Hot' ? 0 : (item.iceLevel ?? 100);
+
+            return { ...item, sweetnessLevel, iceLevel, temperature };
+        });
+
+        if (items.some(item => item.sweetnessLevel !== null &&
+            !sweetnessMultipliers.has(item.sweetnessLevel))) {
+            const error = new Error('Invalid sweetness level');
+            error.statusCode = 400;
+            throw error;
+        }
+
         if (needsNoAddOn && !addOnPrices.has(100)) {
             throw new Error(
                 'No Add-On (ID 100) is missing from AddOn table'
@@ -332,8 +428,13 @@ router.post('/orders', async (req, res) => {
         for (const item of items) {
             totalCents += Math.round(menuPrices.get(item.id) * 100);
 
+            if (getSizeMultiplier(item) === 1.25) {
+                totalCents += 50;
+            }
+
             for (const addOnId of item.addOnIds) {
-                totalCents += Math.round(addOnPrices.get(addOnId) * 100);
+                const cents = Math.round(addOnPrices.get(addOnId) * 100);
+                totalCents += Math.round(cents * getAddOnMultiplier(item, addOnId));
             }
         }
 
@@ -352,7 +453,8 @@ router.post('/orders', async (req, res) => {
             client,
             items,
             menuIds,
-            addOnIngredients
+            addOnIngredients,
+            sweetnessMultipliers
         );
 
         // Generate the next order and item IDs
@@ -379,8 +481,9 @@ router.post('/orders', async (req, res) => {
             itemId += 1;
 
             await client.query(
-                'INSERT INTO OrderItems (ItemID, OrderID, MenuID) VALUES ($1, $2, $3)',
-                [itemId, orderId, item.id]
+                'INSERT INTO OrderItems (ItemID, OrderID, MenuID, SweetnessLevel, IceLevel, Temperature) ' +
+                'VALUES ($1, $2, $3, $4, $5, $6)',
+                [itemId, orderId, item.id, item.sweetnessLevel, item.iceLevel, item.temperature]
             );
 
             // ID 100 represents a drink without toppings

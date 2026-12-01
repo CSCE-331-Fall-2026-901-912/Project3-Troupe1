@@ -15,11 +15,23 @@ const categoryButtons = document.querySelectorAll(".category");
 let currentCategory = "Milk Tea";
 let selectedDrink = null;
 let cart = [];
-let favoriteItems = [];
 let translations = {};
 let weatherState = "loading";
 let textAssistanceMode = false;
 let highContrastMode = false;
+let languageRequest = 0;
+
+const chatQuestions = [
+  { question: "How has your day been?", choices: ["Great", "Pretty good", "Average", "Stressful", "Exhausting", "Not the best"] },
+  { question: "How are you feeling right now?", choices: ["Happy", "Tired", "Stressed", "Relaxed", "Excited", "Adventurous"] },
+  { question: "What are you craving?", choices: ["Fruity", "Creamy", "Refreshing", "Sweet", "Coffee", "Surprise me"] }
+];
+let chatAnswers = [];
+let chatRecommendations = [];
+let chatLoading = false;
+let chatError = "";
+let chatRequest = null;
+
 
 const categoryLabels = { Seasonal: "Seasonal Drink" };
 const assistanceMessages = {
@@ -46,6 +58,7 @@ function applyLanguage() {
 }
 
 async function setLanguage(lang) {
+  const request = ++languageRequest;
   const note = document.getElementById("languageNote");
   let loaded = {};
   note.textContent = "";
@@ -56,11 +69,13 @@ async function setLanguage(lang) {
       if (!response.ok) throw new Error("Request failed");
       loaded = (await response.json()).translations;
     } catch (error) {
+      if (request !== languageRequest) return;
       note.textContent = "Translation unavailable";
       lang = "en";
     }
   }
 
+  if (request !== languageRequest) return;
   translations = loaded;
   document.documentElement.lang = lang;
   document.querySelectorAll(".lang").forEach(button => {
@@ -90,20 +105,25 @@ function updateCartBar() {
 
 function showCategory(category) {
   currentCategory = category;
-  document.getElementById("categoryHeading").textContent = t(categoryLabels[category] || category);
+  const isChat = category === "Chatbot";
+  document.getElementById("categoryHeading").textContent = t(isChat ? "AI Drink Finder" : categoryLabels[category] || category);
+  document.getElementById("chatbot").hidden = !isChat;
+  drinkGrid.style.display = isChat ? "none" : "";
+  document.querySelector(".weather-panel").style.display = isChat ? "none" : "";
   drinkGrid.innerHTML = "";
 
   categoryButtons.forEach(button => {
     button.classList.toggle("active", button.dataset.category === category);
   });
 
-  const visibleItems = category === "Favorites"
-    ? favoriteItems
-    : menuItems.filter(item => item.category === category);
-
-  if (category === "Favorites" && visibleItems.length === 0) {
-    drinkGrid.innerHTML = "<p>" + t("Favorites are unavailable right now.") + "</p>";
+  if (isChat) {
+    renderChat();
+    updateCartBar();
+    showScreen("menu");
+    return;
   }
+
+  const visibleItems = menuItems.filter(item => item.category === category);
 
   visibleItems
     .forEach(item => {
@@ -297,26 +317,148 @@ async function startKiosk() {
   initializeWeather();
 }
 
-async function loadFavorites() {
+categoryButtons.forEach(button => {
+  button.addEventListener("click", () => showCategory(button.dataset.category));
+});
+
+function addChatMessage(text, customer = false) {
+  const message = document.createElement("p");
+  message.className = customer ? "chat-message customer-message" : "chat-message";
+  message.textContent = text;
+  document.getElementById("chatMessages").appendChild(message);
+}
+
+function addChatButton(text, action) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "chat-button";
+  button.textContent = t(text);
+  button.addEventListener("click", action);
+  document.getElementById("chatChoices").appendChild(button);
+}
+
+function renderChat() {
+  const messages = document.getElementById("chatMessages");
+  const choices = document.getElementById("chatChoices");
+  messages.replaceChildren();
+  choices.replaceChildren();
+
+  const weather = validWeather(weatherState)
+    ? t("College Station") + " · " + Math.round(weatherState.temperature_2m) + "°F · " + weatherDescription(weatherState.weather_code)
+    : t(weatherState === "loading" ? "Checking College Station weather…" : "Weather unavailable");
+  const weatherLine = document.createElement("p");
+  weatherLine.className = "chat-weather";
+  weatherLine.textContent = weather;
+  messages.appendChild(weatherLine);
+
+  addChatMessage(t("Don't know what to order? Tell me how your day has been and how you're feeling, and I'll recommend a drink for you!"));
+  chatAnswers.forEach((answer, index) => {
+    addChatMessage(t(chatQuestions[index].question));
+    addChatMessage(t(answer), true);
+  });
+
+  if (chatAnswers.length < chatQuestions.length) {
+    const question = chatQuestions[chatAnswers.length];
+    addChatMessage(t(question.question));
+    [...question.choices, "Skip"].forEach(answer => {
+      addChatButton(answer, () => {
+        chatAnswers.push(answer);
+        if (chatAnswers.length === chatQuestions.length) requestRecommendation();
+        else renderChat();
+      });
+    });
+  } else {
+    // Keep earlier recommendations in the conversation, even after changing language.
+    const lang = document.documentElement.lang;
+    chatRecommendations.forEach((recommendation, index) => {
+      if (index > 0) addChatMessage(t("Recommend Something Else"), true);
+      addChatMessage(recommendation.explanations[lang] || recommendation.explanations.en);
+      const item = menuItems.find(drink => drink.id === recommendation.menuItemId);
+      if (!item) return;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "item chat-drink";
+      button.innerHTML = `<img src="../images/${item.id}.png" alt="" onerror="this.remove()"><div><strong>${esc(t(item.name))}</strong><span>$${item.price.toFixed(2)}</span><span class="chat-select">${esc(t("Select This Drink"))}</span></div>`;
+      button.addEventListener("click", () => showAddOns(item));
+      messages.appendChild(button);
+    });
+
+    if (chatLoading) {
+      const loading = document.createElement("p");
+      loading.className = "chat-message chat-loading";
+      loading.textContent = t("Finding a drink for you...");
+      messages.appendChild(loading);
+    } else if (chatError) {
+      addChatMessage(t(chatError));
+      if (chatError !== "You've seen every available drink. Start over to get new suggestions.") {
+        addChatButton("Try Again", requestRecommendation);
+      }
+    } else if (chatRecommendations.length < menuItems.length) {
+      addChatButton("Recommend Something Else", requestRecommendation);
+    } else {
+      addChatMessage(t("You've seen every available drink. Start over to get new suggestions."));
+    }
+  }
+  messages.scrollTop = messages.scrollHeight;
+}
+
+async function requestRecommendation() {
+  if (chatLoading || chatAnswers.length !== chatQuestions.length) return;
+  chatLoading = true;
+  chatError = "";
+  const controller = new AbortController();
+  chatRequest = controller;
+  renderChat();
+
+  const timeout = setTimeout(() => controller.abort(), 25000);
   try {
-    const response = await fetch("/api/kiosk/top-drinks");
-    if (!response.ok) throw new Error("Request failed");
-    const rows = await response.json();
-    favoriteItems = rows
-      .map(row => menuItems.find(item => item.id === Number(row.menuitemid)))
-      .filter(Boolean);
+    const response = await fetch("/api/kiosk/recommendation", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: controller.signal,
+      body: JSON.stringify({
+        answers: chatAnswers,
+        weather: validWeather(weatherState) ? weatherState : null,
+        excludedIds: chatRecommendations.map(item => item.menuItemId)
+      })
+    });
+    const data = await response.json();
+    if (chatRequest !== controller) return;
+    if (!response.ok) {
+      chatError = response.status === 409 ? "You've seen every available drink. Start over to get new suggestions."
+        : response.status === 429 ? "Too many requests. Please try again in a moment."
+        : "I couldn't find a drink right now. Please try again or browse the menu.";
+      return;
+    }
+    if (!menuItems.some(item => item.id === data.menuItemId) ||
+        chatRecommendations.some(item => item.menuItemId === data.menuItemId) ||
+        !data.explanations || !["en", "es", "fr"].every(lang => typeof data.explanations[lang] === "string")) {
+      throw new Error("Invalid recommendation");
+    }
+    chatRecommendations.push(data);
   } catch (error) {
-    favoriteItems = [];
+    if (chatRequest === controller) chatError = "I couldn't find a drink right now. Please try again or browse the menu.";
+  } finally {
+    clearTimeout(timeout);
+    if (chatRequest === controller) {
+      chatRequest = null;
+      chatLoading = false;
+      if (currentCategory === "Chatbot") renderChat();
+    }
   }
 }
 
-categoryButtons.forEach(button => {
-  button.addEventListener("click", async () => {
-    const category = button.dataset.category;
-    if (category === "Favorites") await loadFavorites();
-    showCategory(category);
-  });
-});
+function resetChat() {
+  if (chatRequest) chatRequest.abort();
+  chatRequest = null;
+  chatAnswers = [];
+  chatRecommendations = [];
+  chatLoading = false;
+  chatError = "";
+  renderChat();
+}
+
+document.getElementById("chatStartOver").addEventListener("click", resetChat);
 
 document.getElementById("addToCart").addEventListener("click", () => {
   const selected = getSelectedAddOns();
@@ -360,6 +502,8 @@ document.getElementById("checkoutButton").addEventListener("click", async () => 
     }
 
     cart = [];
+    resetChat();
+    selectedDrink = null;
     message.textContent = "";
     document.getElementById("confirmMessage").textContent =
       t("Order number") + ": " + order.orderId + ". " + t("Total") + ": $" + Number(order.total).toFixed(2);
@@ -402,7 +546,22 @@ document.getElementById("highContrastToggle").addEventListener("click", () => {
     document.body.classList.toggle("high-contrast", highContrastMode);
 });
 
-document.getElementById("newOrder").addEventListener("click", () => showCategory(currentCategory));
+function resetOrder() {
+  cart = [];
+  selectedDrink = null;
+  resetChat();
+  document.getElementById("checkoutMessage").textContent = "";
+  showCategory("Milk Tea");
+}
+
+const resetDialog = document.getElementById("resetDialog");
+document.getElementById("resetOrder").addEventListener("click", () => resetDialog.showModal());
+document.getElementById("cancelReset").addEventListener("click", () => resetDialog.close());
+document.getElementById("confirmReset").addEventListener("click", () => {
+  resetDialog.close();
+  resetOrder();
+});
+document.getElementById("newOrder").addEventListener("click", resetOrder);
 document.getElementById("addonBack").addEventListener("click", () => showCategory(currentCategory));
 document.getElementById("keepShopping").addEventListener("click", () => showCategory(currentCategory));
 document.getElementById("cartLink").addEventListener("click", showCart);
@@ -474,6 +633,7 @@ function renderWeatherRecommendations(weather) {
   const status = document.getElementById("weatherStatus");
   const picks = document.getElementById("weatherPicks");
   weatherState = weather;
+  if (currentCategory === "Chatbot") renderChat();
   if (weather === "loading") {
     status.textContent = t("Checking College Station weather…");
   } else if (weather) {
@@ -560,7 +720,9 @@ function updateAssistanceMessage(screenName) {
   Object.keys(messages).forEach(key => {
     messages[key].hidden = !textAssistanceMode || key !== screenName;
     if (textAssistanceMode && key === screenName) {
-      messages[key].textContent = assistanceMessages[key];
+      messages[key].textContent = key === "menu" && currentCategory === "Chatbot"
+        ? t("Tap an answer to each question, then select a drink to customize it.")
+        : assistanceMessages[key];
     }
   });
 }
