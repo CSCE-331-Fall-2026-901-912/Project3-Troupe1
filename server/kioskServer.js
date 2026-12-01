@@ -281,6 +281,14 @@ router.post('/orders', async (req, res) => {
         const sizeMultiplier = item.sizeMultiplier ?? 1;
         const temperature = item.temperature ?? 'Cold';
         const addOnAmounts = item.addOnAmounts ?? {};
+        const sweetnessLevel = item.sweetnessLevel ?? null;
+
+        if (sweetnessLevel !== null && !allowedLevels.includes(sweetnessLevel)) {
+            return res.status(400).json({
+                code: 'INVALID_SWEETNESS',
+                error: 'Invalid sweetness level'
+            });
+        }
 
         const validAmounts = addOnAmounts !== null && typeof addOnAmounts === 'object' &&
             !Array.isArray(addOnAmounts) &&
@@ -292,8 +300,6 @@ router.post('/orders', async (req, res) => {
             !allowedSizeMultipliers.includes(sizeMultiplier) ||
             !allowedTemperatures.includes(temperature) ||
             !validAmounts ||
-            (item.sweetnessLevel !== undefined && item.sweetnessLevel !== null &&
-                !allowedLevels.includes(item.sweetnessLevel)) ||
             (item.iceLevel !== undefined && item.iceLevel !== null &&
                 !allowedLevels.includes(item.iceLevel))) {
             return res.status(400).json({ error: 'Invalid order item' });
@@ -305,7 +311,7 @@ router.post('/orders', async (req, res) => {
                 addOnIds,
                 sizeMultiplier,
                 temperature,
-                sweetnessLevel: item.sweetnessLevel ?? null,
+                sweetnessLevel,
                 iceLevel: item.iceLevel ?? null,
                 addOnAmounts: Object.fromEntries(addOnIds.map(id => [id, addOnAmounts[id] ?? 1]))
             });
