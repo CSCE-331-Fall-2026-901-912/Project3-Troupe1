@@ -1,4 +1,4 @@
- :root {
+  :root {
   --jade: #07523f;
   --jade-dark: #064333;
   --jade-hover: #0b6b50;
@@ -988,6 +988,12 @@ body.high-contrast {
 @media (max-width: 760px) {
   .level-options {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 400px) {
+  #sweetnessOptions {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 

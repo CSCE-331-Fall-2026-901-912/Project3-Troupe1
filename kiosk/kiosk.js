@@ -212,7 +212,7 @@ function showAddOns(item) {
   sweetnessSection.hidden = isSeasonal(item);
   renderChoices(
     sweetnessOptions,
-    levels.map(level => ({ value: level, label: level + "%" })),
+    sweetnessSection.hidden ? [] : levels.map(level => ({ value: level, label: level + "%" })),
     selectedSweetness,
     level => { selectedSweetness = level; }
   );
@@ -556,7 +556,7 @@ document.getElementById("addToCart").addEventListener("click", () => {
     addOnAmounts: Object.fromEntries(selected.map(addOn => [addOn.id, addOn.multiplier])),
     sizeName: selectedSize.name,
     sizeMultiplier: selectedSize.multiplier,
-    sweetness: isSeasonal(selectedDrink) ? null : selectedSweetness,
+    sweetness: selectedSweetness,
     temperature: selectedTemperature,
     ice: hot ? null : selectedIce,
     qty: 1,
@@ -596,9 +596,13 @@ document.getElementById("checkoutButton").addEventListener("click", async () => 
     });
     const order = await response.json();
     if (!response.ok) {
-      message.textContent = response.status === 409
-        ? t("Sorry, some ingredients for your order are sold out.")
-        : t("We couldn't place your order. Please try again.");
+      if (order.code === "INVALID_SWEETNESS") {
+        message.textContent = t("Remove the drink with an invalid sweetness selection and add it again.");
+      } else {
+        message.textContent = response.status === 409
+          ? t("Sorry, some ingredients for your order are sold out.")
+          : t("We couldn't place your order. Please try again.");
+      }
       return;
     }
 
