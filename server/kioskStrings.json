@@ -15,6 +15,7 @@
     "Medium",
     "Large",
     "Sweetness",
+    "Remove the drink with an invalid sweetness selection and add it again.",
     "Temperature",
     "Cold",
     "Hot",
