@@ -21,6 +21,56 @@ let textAssistanceMode = false;
 let highContrastMode = false;
 let languageRequest = 0;
 
+const levels = [0, 25, 50, 75, 100, 125, 150];
+const temperatures = ["Cold", "Hot"];
+const drinkSizes = [
+  { name: "Medium", multiplier: 1, upchargeCents: 0 },
+  { name: "Large", multiplier: 1.25, upchargeCents: 50 }
+];
+const portions = [
+  { name: "Light", multiplier: 0.75 },
+  { name: "Regular", multiplier: 1 },
+  { name: "Extra", multiplier: 1.25 }
+];
+
+let selectedSize = drinkSizes[0];
+let selectedSweetness = 100;
+let selectedTemperature = "Cold";
+let selectedIce = 100;
+
+const sizeOptions = document.getElementById("sizeOptions");
+const sweetnessSection = document.getElementById("sweetnessSection");
+const sweetnessOptions = document.getElementById("sweetnessOptions");
+const temperatureOptions = document.getElementById("temperatureOptions");
+const iceSection = document.getElementById("iceSection");
+const iceOptions = document.getElementById("iceOptions");
+
+function isSeasonal(item) {
+  return item.category === "Seasonal" || item.category === "Seasonal Drink";
+}
+
+function addOnPriceCents(price, multiplier) {
+  return Math.round(Math.round(price * 100) * multiplier);
+}
+
+function renderChoices(container, choices, selectedValue, onSelect) {
+  container.replaceChildren();
+  choices.forEach(choice => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "option-button";
+    button.textContent = choice.label;
+    button.setAttribute("aria-pressed", String(choice.value === selectedValue));
+    button.addEventListener("click", () => {
+      onSelect(choice.value);
+      for (const option of container.children) {
+        option.setAttribute("aria-pressed", String(option === button));
+      }
+    });
+    container.appendChild(button);
+  });
+}
+
 const chatQuestions = [
   { question: "How has your day been?", choices: ["Great", "Pretty good", "Average", "Stressful", "Exhausting", "Not the best"] },
   { question: "How are you feeling right now?", choices: ["Happy", "Tired", "Stressed", "Relaxed", "Excited", "Adventurous"] },
@@ -144,6 +194,47 @@ function showAddOns(item) {
   document.getElementById("basePrice").textContent = t("Base Price") + ": $" + item.price.toFixed(2);
   addonList.innerHTML = "";
 
+  selectedSize = drinkSizes[0];
+  selectedSweetness = isSeasonal(item) ? null : 100;
+  selectedTemperature = "Cold";
+  selectedIce = 100;
+
+  renderChoices(
+    sizeOptions,
+    drinkSizes.map(size => ({
+      value: size,
+      label: t(size.name) + (size.upchargeCents ? " (+$" + (size.upchargeCents / 100).toFixed(2) + ")" : "")
+    })),
+    selectedSize,
+    size => { selectedSize = size; updateCustomTotal(); }
+  );
+
+  sweetnessSection.hidden = isSeasonal(item);
+  renderChoices(
+    sweetnessOptions,
+    levels.map(level => ({ value: level, label: level + "%" })),
+    selectedSweetness,
+    level => { selectedSweetness = level; }
+  );
+
+  renderChoices(
+    temperatureOptions,
+    temperatures.map(temperature => ({ value: temperature, label: t(temperature) })),
+    selectedTemperature,
+    temperature => {
+      selectedTemperature = temperature;
+      iceSection.hidden = temperature !== "Cold";
+    }
+  );
+
+  iceSection.hidden = false;
+  renderChoices(
+    iceOptions,
+    levels.map(level => ({ value: level, label: level + "%" })),
+    selectedIce,
+    level => { selectedIce = level; }
+  );
+
   const available = addOns.filter(addOn => addOn.menuItemIds.includes(item.id));
 
   if (available.length === 0) {
@@ -151,15 +242,65 @@ function showAddOns(item) {
   }
 
   available.forEach(addOn => {
+    const row = document.createElement("div");
+    row.className = "addon-option";
+
     const label = document.createElement("label");
-    label.className = "addon-option";
-    label.innerHTML = `
-      <input type="checkbox" value="${addOn.id}">
-      <span>${esc(t(addOn.name))}</span>
-      <span>+$${addOn.price.toFixed(2)}</span>
-    `;
-    label.querySelector("input").addEventListener("change", updateCustomTotal);
-    addonList.appendChild(label);
+    label.className = "addon-label";
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.value = addOn.id;
+    const name = document.createElement("span");
+    name.textContent = t(addOn.name);
+    label.append(input, name);
+
+    let portionIndex = 1;
+
+    const selector = document.createElement("div");
+    selector.className = "portion-selector";
+    const previous = document.createElement("button");
+    previous.type = "button";
+    previous.textContent = "‹";
+    previous.setAttribute("aria-label", t("Light") + ": " + t(addOn.name));
+    const amount = document.createElement("span");
+    amount.className = "portion-name";
+    amount.setAttribute("aria-live", "polite");
+    const next = document.createElement("button");
+    next.type = "button";
+    next.textContent = "›";
+    next.setAttribute("aria-label", t("Extra") + ": " + t(addOn.name));
+    selector.append(previous, amount, next);
+
+    const price = document.createElement("span");
+    price.className = "addon-price";
+
+    function refreshPortion() {
+      const portion = portions[portionIndex];
+      input.dataset.multiplier = portion.multiplier;
+      amount.textContent = t(portion.name);
+      price.textContent = "+$" + (addOnPriceCents(addOn.price, portion.multiplier) / 100).toFixed(2);
+      previous.disabled = !input.checked || portionIndex === 0;
+      next.disabled = !input.checked || portionIndex === portions.length - 1;
+      updateCustomTotal();
+    }
+
+    input.addEventListener("change", refreshPortion);
+    previous.addEventListener("click", () => {
+      if (input.checked && portionIndex > 0) {
+        portionIndex--;
+        refreshPortion();
+      }
+    });
+    next.addEventListener("click", () => {
+      if (input.checked && portionIndex < portions.length - 1) {
+        portionIndex++;
+        refreshPortion();
+      }
+    });
+
+    row.append(label, selector, price);
+    addonList.appendChild(row);
+    refreshPortion();
   });
 
   updateCustomTotal();
@@ -168,12 +309,22 @@ function showAddOns(item) {
 
 function getSelectedAddOns() {
   return Array.from(addonList.querySelectorAll("input:checked")).map(input => {
-    return addOns.find(addOn => addOn.id === Number(input.value));
+    const addOn = addOns.find(addOn => addOn.id === Number(input.value));
+    return { ...addOn, multiplier: Number(input.dataset.multiplier) };
   });
 }
 
+function getDrinkTotal(selected) {
+  let cents = Math.round(selectedDrink.price * 100) + selectedSize.upchargeCents;
+  selected.forEach(addOn => {
+    cents += addOnPriceCents(addOn.price, addOn.multiplier);
+  });
+  return cents / 100;
+}
+
 function updateCustomTotal() {
-  const total = getSelectedAddOns().reduce((sum, addOn) => sum + addOn.price, selectedDrink.price);
+  if (!selectedDrink) return;
+  const total = getDrinkTotal(getSelectedAddOns());
   document.getElementById("customTotal").textContent = t("Total") + ": $" + total.toFixed(2);
 }
 
@@ -192,7 +343,11 @@ function showCart() {
         <img src="../images/${item.id}.png" alt="${esc(t(item.name))}">
         <div class="cart-text">
           <strong>${esc(t(item.name))}</strong>
-          <small>${item.addOns.length ? esc(item.addOns.map(t).join(", ")) : t("No add-ons")}</small>
+          <small>${item.addOns.length ? esc(item.addOns.map((name, i) => t(name) + " (" + t(item.addOnPortions[i]) + ")").join(", ")) : t("No add-ons")}</small>
+          <small>${esc(t("Size"))}: ${esc(t(item.sizeName))}</small>
+          ${item.sweetness === null ? "" : `<small>${esc(t("Sweetness"))}: ${item.sweetness}%</small>`}
+          <small>${esc(t("Temperature"))}: ${esc(t(item.temperature))}</small>
+          ${item.ice === null ? "" : `<small>${esc(t("Ice"))}: ${item.ice}%</small>`}
         </div>
       </div>
       <div class="qty">
@@ -391,13 +546,21 @@ document.getElementById("chatStartOver").addEventListener("click", resetChat);
 
 document.getElementById("addToCart").addEventListener("click", () => {
   const selected = getSelectedAddOns();
+  const hot = selectedTemperature === "Hot";
   cart.push({
     id: selectedDrink.id,
     name: selectedDrink.name,
     addOns: selected.map(addOn => addOn.name),
+    addOnPortions: selected.map(addOn => portions.find(portion => portion.multiplier === addOn.multiplier).name),
     addOnIds: selected.map(addOn => addOn.id),
+    addOnAmounts: Object.fromEntries(selected.map(addOn => [addOn.id, addOn.multiplier])),
+    sizeName: selectedSize.name,
+    sizeMultiplier: selectedSize.multiplier,
+    sweetness: isSeasonal(selectedDrink) ? null : selectedSweetness,
+    temperature: selectedTemperature,
+    ice: hot ? null : selectedIce,
     qty: 1,
-    total: selected.reduce((sum, addOn) => sum + addOn.price, selectedDrink.price)
+    total: getDrinkTotal(selected)
   });
   showCart();
 });
@@ -419,7 +582,16 @@ document.getElementById("checkoutButton").addEventListener("click", async () => 
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        items: cart.map(item => ({ id: item.id, qty: item.qty, addOnIds: item.addOnIds }))
+        items: cart.map(item => ({
+          id: item.id,
+          qty: item.qty,
+          addOnIds: item.addOnIds,
+          addOnAmounts: item.addOnAmounts,
+          sizeMultiplier: item.sizeMultiplier,
+          sweetnessLevel: item.sweetness,
+          iceLevel: item.temperature === "Hot" ? 0 : item.ice,
+          temperature: item.temperature
+        }))
       })
     });
     const order = await response.json();

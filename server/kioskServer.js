@@ -8,6 +8,11 @@ const kioskStrings = require('./kioskStrings.json');
 
 const router = express.Router();
 
+const allowedMultipliers = [0.75, 1, 1.25];
+const allowedSizeMultipliers = [1, 1.25];
+const allowedLevels = [0, 25, 50, 75, 100, 125, 150];
+const allowedTemperatures = ['Cold', 'Hot'];
+
 const translationLanguages = new Set(['es', 'fr']);
 const translationCache = new Map();
 const pendingTranslations = new Map();
@@ -272,15 +277,38 @@ router.post('/orders', async (req, res) => {
     for (const item of items) {
         const menuId = Number(item.id);
         const qty = Number(item.qty);
-        const addOnIds = Array.isArray(item.addOnIds) ? item.addOnIds.map(Number) : [];
+        const addOnIds = Array.isArray(item.addOnIds) ? [...new Set(item.addOnIds.map(Number))] : [];
+        const sizeMultiplier = item.sizeMultiplier ?? 1;
+        const temperature = item.temperature ?? 'Cold';
+        const addOnAmounts = item.addOnAmounts ?? {};
+
+        const validAmounts = addOnAmounts !== null && typeof addOnAmounts === 'object' &&
+            !Array.isArray(addOnAmounts) &&
+            Object.keys(addOnAmounts).every(key => addOnIds.includes(Number(key)) &&
+                allowedMultipliers.includes(addOnAmounts[key]));
 
         if (!Number.isInteger(menuId) || !Number.isInteger(qty) || qty < 1 || qty > 50 ||
-            !addOnIds.every(id => Number.isInteger(id) && id > 0 && id !== 100)) {
+            !addOnIds.every(id => Number.isInteger(id) && id > 0 && id !== 100) ||
+            !allowedSizeMultipliers.includes(sizeMultiplier) ||
+            !allowedTemperatures.includes(temperature) ||
+            !validAmounts ||
+            (item.sweetnessLevel !== undefined && item.sweetnessLevel !== null &&
+                !allowedLevels.includes(item.sweetnessLevel)) ||
+            (item.iceLevel !== undefined && item.iceLevel !== null &&
+                !allowedLevels.includes(item.iceLevel))) {
             return res.status(400).json({ error: 'Invalid order item' });
         }
 
         for (let i = 0; i < qty; i++) {
-            drinks.push({ menuId, addOnIds: [...new Set(addOnIds)] });
+            drinks.push({
+                menuId,
+                addOnIds,
+                sizeMultiplier,
+                temperature,
+                sweetnessLevel: item.sweetnessLevel ?? null,
+                iceLevel: item.iceLevel ?? null,
+                addOnAmounts: Object.fromEntries(addOnIds.map(id => [id, addOnAmounts[id] ?? 1]))
+            });
         }
     }
 
@@ -294,7 +322,7 @@ router.post('/orders', async (req, res) => {
         const addOnIds = [...new Set(drinks.flatMap(drink => drink.addOnIds))];
 
         const menuResult = await client.query(
-            'SELECT MenuItemID, Price FROM MenuItem WHERE MenuItemID = ANY($1::int[])',
+            'SELECT MenuItemID, Price, Category FROM MenuItem WHERE MenuItemID = ANY($1::int[])',
             [menuIds]
         );
         const addOnResult = await client.query(
@@ -310,18 +338,35 @@ router.post('/orders', async (req, res) => {
             return res.status(400).json({ error: 'Unknown menu item or add-on' });
         }
 
-        let total = 0;
+        const menuCategories = new Map(menuResult.rows.map(row => [row.menuitemid, row.category]));
+
         for (const drink of drinks) {
-            total += menuPrices.get(drink.menuId);
+            const category = menuCategories.get(drink.menuId);
+            const seasonal = category === 'Seasonal' || category === 'Seasonal Drink';
+            drink.sweetnessLevel = seasonal ? null : (drink.sweetnessLevel ?? 100);
+            drink.iceLevel = drink.temperature === 'Hot' ? 0 : (drink.iceLevel ?? 100);
+        }
+
+        let totalCents = 0;
+        for (const drink of drinks) {
+            totalCents += Math.round(menuPrices.get(drink.menuId) * 100);
+            if (drink.sizeMultiplier === 1.25) totalCents += 50;
             for (const addOnId of drink.addOnIds) {
-                total += addOnPrices.get(addOnId);
+                const cents = Math.round(addOnPrices.get(addOnId) * 100);
+                totalCents += Math.round(cents * drink.addOnAmounts[addOnId]);
             }
         }
-        total = Math.round(total * 100) / 100;
+        const total = totalCents / 100;
 
         await deductIngredients(
             client,
-            drinks.map(drink => ({ id: drink.menuId, addOnIds: drink.addOnIds })),
+            drinks.map(drink => ({
+                id: drink.menuId,
+                addOnIds: drink.addOnIds,
+                sizeMultiplier: drink.sizeMultiplier,
+                sweetnessLevel: drink.sweetnessLevel,
+                addOnAmounts: drink.addOnAmounts
+            })),
             menuIds,
             new Map(addOnResult.rows.map(row => [row.addonsid, Number(row.ingredientid)]))
         );
@@ -343,8 +388,9 @@ router.post('/orders', async (req, res) => {
         for (const drink of drinks) {
             itemId += 1;
             await client.query(
-                'INSERT INTO OrderItems (ItemID, OrderID, MenuID) VALUES ($1, $2, $3)',
-                [itemId, orderId, drink.menuId]
+                'INSERT INTO OrderItems (ItemID, OrderID, MenuID, SweetnessLevel, IceLevel, Temperature) ' +
+                'VALUES ($1, $2, $3, $4, $5, $6)',
+                [itemId, orderId, drink.menuId, drink.sweetnessLevel, drink.iceLevel, drink.temperature]
             );
             for (const addOnId of drink.addOnIds.length ? drink.addOnIds : [100]) {
                 await client.query(
