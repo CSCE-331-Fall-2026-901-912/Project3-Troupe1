@@ -181,6 +181,8 @@ function showCategory(category) {
 // Return to the category buttons
 function showCategories() {
     resetCustomization();
+    currentCategory = "";
+
     menuTitle.textContent = "Select a Category";
     menuGrid.style.display = "grid";
     drinkGrid.style.display = "none";
