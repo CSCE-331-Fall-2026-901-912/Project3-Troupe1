@@ -632,14 +632,9 @@ document.getElementById("addToCart").addEventListener("click", () => {
   showCart();
 });
 
-document.getElementById("checkoutButton").addEventListener("click", async () => {
+async function placeOrder() {
   const button = document.getElementById("checkoutButton");
   const message = document.getElementById("checkoutMessage");
-
-  if (cart.length === 0) {
-    message.textContent = t("Your cart is empty.");
-    return;
-  }
 
   button.disabled = true;
   message.textContent = t("Placing your order...");
@@ -686,6 +681,20 @@ document.getElementById("checkoutButton").addEventListener("click", async () => 
   } finally {
     button.disabled = false;
   }
+}
+
+const checkoutDialog = document.getElementById("checkoutDialog");
+document.getElementById("checkoutButton").addEventListener("click", () => {
+  if (cart.length === 0) {
+    document.getElementById("checkoutMessage").textContent = t("Your cart is empty.");
+    return;
+  }
+  checkoutDialog.showModal();
+});
+document.getElementById("checkoutNo").addEventListener("click", () => checkoutDialog.close());
+document.getElementById("checkoutYes").addEventListener("click", () => {
+  checkoutDialog.close();
+  placeOrder();
 });
 
 document.getElementById("textAssistanceToggle").addEventListener("click", () => {

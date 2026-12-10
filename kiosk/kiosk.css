@@ -861,7 +861,8 @@ body.high-contrast {
   .chat-loading::after { animation: none; }
 }
 
-#resetDialog {
+#resetDialog,
+#checkoutDialog {
   margin: auto;
   width: min(90%, 400px);
   padding: 20px;
@@ -871,8 +872,10 @@ body.high-contrast {
   color: var(--ink);
 }
 
-#resetDialog::backdrop { background: rgba(0, 0, 0, .45); }
-#resetDialog .actions { margin-top: 16px; }
+#resetDialog::backdrop,
+#checkoutDialog::backdrop { background: rgba(0, 0, 0, .45); }
+#resetDialog .actions,
+#checkoutDialog .actions { margin-top: 16px; }
 #resetOrder { min-height: 48px; }
 
 @media (max-width: 560px) {
