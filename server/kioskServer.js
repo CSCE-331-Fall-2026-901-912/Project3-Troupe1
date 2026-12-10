@@ -13,6 +13,7 @@ const allowedSizeMultipliers = [1, 1.25];
 const allowedLevels = [0, 25, 50, 75, 100, 125, 150];
 const allowedTemperatures = ['Cold', 'Hot'];
 
+const plainCategories = ['Water', 'Food'];
 const translationLanguages = new Set(['es', 'fr']);
 const translationCache = new Map();
 const pendingTranslations = new Map();
@@ -348,8 +349,26 @@ router.post('/orders', async (req, res) => {
 
         for (const drink of drinks) {
             const category = menuCategories.get(drink.menuId);
-            const seasonal = category === 'Seasonal' || category === 'Seasonal Drink';
-            drink.sweetnessLevel = seasonal ? null : (drink.sweetnessLevel ?? 100);
+
+            if (plainCategories.includes(category)) {
+                if (drink.addOnIds.length > 0 || drink.sizeMultiplier !== 1) {
+                    await client.query('ROLLBACK');
+                    return res.status(400).json({ error: 'This item cannot be customized' });
+                }
+
+                drink.sweetnessLevel = null;
+                drink.iceLevel = null;
+                drink.temperature = category === 'Food' ? 'Hot' : 'Cold';
+                continue;
+            }
+
+            if (category === 'Smoothie' && (drink.temperature === 'Hot' ||
+                (drink.iceLevel !== null && drink.iceLevel !== 100))) {
+                await client.query('ROLLBACK');
+                return res.status(400).json({ error: 'Smoothies are served cold with the standard amount of ice' });
+            }
+
+            drink.sweetnessLevel = drink.sweetnessLevel ?? 100;
             drink.iceLevel = drink.temperature === 'Hot' ? 0 : (drink.iceLevel ?? 100);
         }
 

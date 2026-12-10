@@ -17,13 +17,14 @@
             The Jade Turtle
             <small data-i18n="Customer Kiosk">Customer Kiosk</small>
             <large></large>
-            <a href="../hub/hub.html" class="hub-button" data-i18n="Back to Hub">Back to Hub</a>
           </div>
           <button class="category" data-category="Milk Tea" data-i18n="Milk Tea">Milk Tea</button>
           <button class="category" data-category="Fruit Tea" data-i18n="Fruit Tea">Fruit Tea</button>
           <button class="category" data-category="Coffee" data-i18n="Coffee">Coffee</button>
           <button class="category" data-category="Smoothie" data-i18n="Smoothie">Smoothie</button>
           <button class="category" data-category="Seasonal" data-i18n="Seasonal Drink">Seasonal Drink</button>
+          <button class="category" data-category="Food" data-i18n="Food">Food</button>
+          <button class="category" data-category="Water" data-i18n="Water">Water</button>
           <button class="category" data-category="Chatbot" data-i18n="AI Drink Finder">AI Drink Finder</button>
         </nav>
         <main class="menu-content">
@@ -89,6 +90,7 @@
 
         <h2 id="temperatureHeading" data-i18n="Temperature">Temperature</h2>
         <div class="option-grid size-options" id="temperatureOptions" role="group" aria-labelledby="temperatureHeading"></div>
+        <p class="option-note" id="temperatureNote" hidden data-i18n="Smoothies are served cold with the standard amount of ice.">Smoothies are served cold with the standard amount of ice.</p>
 
         <div id="iceSection">
           <h2 id="iceHeading" data-i18n="Ice">Ice</h2>
@@ -128,6 +130,13 @@
     <div class="actions">
       <button class="secondary" id="cancelReset" data-i18n="Cancel">Cancel</button>
       <button class="primary" id="confirmReset" data-i18n="Reset Order">Reset Order</button>
+    </div>
+  </dialog>
+  <dialog id="checkoutDialog">
+    <p data-i18n="Are you sure you want to check out?">Are you sure you want to check out?</p>
+    <div class="actions">
+      <button class="secondary" id="checkoutNo" data-i18n="No">No</button>
+      <button class="primary" id="checkoutYes" data-i18n="Yes">Yes</button>
     </div>
   </dialog>
   <script src="kiosk.js"></script>
