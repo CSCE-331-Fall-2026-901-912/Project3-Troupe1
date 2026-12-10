@@ -169,6 +169,27 @@ async function deductIngredients(client, items, menuIds, addOnIngredients, sweet
         [menuIds]
     );
 
+    // Every drink uses one cup, whatever its size; food and bottled water do not
+    const cupResult = await client.query(
+        "SELECT IngredientID, Unit FROM Inventory WHERE IngredientName = '16 oz Cup'"
+    );
+    const cupRow = cupResult.rows[0];
+    const cup = cupRow && {
+        inventoryid: cupRow.ingredientid,
+        amountused: 1,
+        recipeunit: cupRow.unit,
+        inventoryunit: cupRow.unit
+    };
+
+    const categoryResult = await client.query(
+        'SELECT MenuItemID, Category FROM MenuItem WHERE MenuItemID = ANY($1::int[])',
+        [menuIds]
+    );
+    const menuCategories = new Map(
+        categoryResult.rows.map(row => [Number(row.menuitemid), row.category])
+    );
+    const noCupCategories = ['Food', 'Water'];
+
     const baseRecipes = new Map();
     const optionalRecipes = new Map();
     const sweetnessRecipes = new Map();
@@ -236,6 +257,10 @@ async function deductIngredients(client, items, menuIds, addOnIngredients, sweet
         // Add required ingredients
         const sizeMultiplier = getSizeMultiplier(item);
         recipes.forEach(recipe => addUsage(recipe, sizeMultiplier));
+
+        if (cup && !noCupCategories.includes(menuCategories.get(item.id))) {
+            addUsage(cup);
+        }
 
         const multiplier = sweetnessMultipliers.get(item.sweetnessLevel ?? 100);
         if (multiplier === undefined) {
