@@ -1,4 +1,3 @@
-
 const express = require('express');
 const pool = require('./db.js');
 
@@ -7,6 +6,10 @@ const allowedMultipliers = [0.75, 1, 1.25];
 const allowedSizeMultipliers = [1, 1.25];
 const allowedLevels = [0, 25, 50, 75, 100, 125, 150];
 const allowedTemperatures = ['Cold', 'Hot'];
+
+// Inventory names for per-drink packaging (must match the Inventory table)
+const CUP_LID_NAME = 'Cup Lid';
+const BOBA_STRAW_NAME = 'Boba Straw';
 
 // Older cashier and kiosk orders use regular portions by default.
 function getAddOnMultiplier(item, addOnId) {
@@ -181,6 +184,19 @@ async function deductIngredients(client, items, menuIds, addOnIngredients, sweet
         inventoryunit: cupRow.unit
     };
 
+    // Every cup drink also uses one lid and one boba straw.
+    // These names must match IngredientName in the Inventory table.
+    const packagingResult = await client.query(
+        'SELECT IngredientID, Unit FROM Inventory WHERE IngredientName = ANY($1::text[])',
+        [[CUP_LID_NAME, BOBA_STRAW_NAME]]
+    );
+    const packaging = packagingResult.rows.map(row => ({
+        inventoryid: row.ingredientid,
+        amountused: 1,
+        recipeunit: row.unit,
+        inventoryunit: row.unit
+    }));
+
     const categoryResult = await client.query(
         'SELECT MenuItemID, Category FROM MenuItem WHERE MenuItemID = ANY($1::int[])',
         [menuIds]
@@ -258,6 +274,9 @@ async function deductIngredients(client, items, menuIds, addOnIngredients, sweet
         const sizeMultiplier = getSizeMultiplier(item);
         recipes.forEach(recipe => addUsage(recipe, sizeMultiplier));
 
+        if (!noCupCategories.includes(menuCategories.get(item.id))) {
+            if (cup) addUsage(cup);
+            packaging.forEach(recipe => addUsage(recipe));
         if (cup && !noCupCategories.includes(menuCategories.get(item.id))) {
             addUsage(cup);
         }
