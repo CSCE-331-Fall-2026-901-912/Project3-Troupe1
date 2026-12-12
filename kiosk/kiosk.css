@@ -1,4 +1,4 @@
-  :root {
+   :root {
   --jade: #07523f;
   --jade-dark: #064333;
   --jade-hover: #0b6b50;
@@ -297,6 +297,7 @@ button:focus-visible,
 
 button.primary,
 button.secondary,
+button.edit,
 button.remove {
   min-height: 48px;
   padding: 14px 18px;
@@ -334,6 +335,12 @@ button.secondary:hover {
 
 #addonBack:hover {
   background: #d7e4dd;
+}
+
+button.edit {
+  min-height: 40px;
+  padding: 8px 12px;
+  font-size: 0.95rem;
 }
 
 button.remove {
@@ -615,6 +622,7 @@ body.high-contrast {
 
 .high-contrast button.primary,
 .high-contrast button.secondary,
+.high-contrast button.edit,
 .high-contrast button.remove,
 .high-contrast .qty-button,
 .high-contrast .hub-button,
@@ -626,6 +634,7 @@ body.high-contrast {
 
 .high-contrast button.primary:hover,
 .high-contrast button.secondary:hover,
+.high-contrast button.edit:hover,
 .high-contrast button.remove:hover,
 .high-contrast .qty-button:hover,
 .high-contrast #addonBack:hover {
@@ -852,7 +861,8 @@ body.high-contrast {
   .chat-loading::after { animation: none; }
 }
 
-#resetDialog {
+#resetDialog,
+#checkoutDialog {
   margin: auto;
   width: min(90%, 400px);
   padding: 20px;
@@ -862,8 +872,10 @@ body.high-contrast {
   color: var(--ink);
 }
 
-#resetDialog::backdrop { background: rgba(0, 0, 0, .45); }
-#resetDialog .actions { margin-top: 16px; }
+#resetDialog::backdrop,
+#checkoutDialog::backdrop { background: rgba(0, 0, 0, .45); }
+#resetDialog .actions,
+#checkoutDialog .actions { margin-top: 16px; }
 #resetOrder { min-height: 48px; }
 
 @media (max-width: 560px) {
@@ -1009,4 +1021,10 @@ body.high-contrast {
 .high-contrast .option-button[aria-pressed="true"] {
   background: #ffeb00;
   color: #000000;
+}
+
+.option-note {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 0.9rem;
 }
