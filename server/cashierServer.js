@@ -277,8 +277,6 @@ async function deductIngredients(client, items, menuIds, addOnIngredients, sweet
         if (!noCupCategories.includes(menuCategories.get(item.id))) {
             if (cup) addUsage(cup);
             packaging.forEach(recipe => addUsage(recipe));
-        if (cup && !noCupCategories.includes(menuCategories.get(item.id))) {
-            addUsage(cup);
         }
 
         const multiplier = sweetnessMultipliers.get(item.sweetnessLevel ?? 100);
